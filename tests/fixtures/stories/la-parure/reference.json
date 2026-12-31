@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "corpus_id": "la-parure",
+  "annotation_status": "Annotation de travail assistée par agent — relecture humaine requise avant le pilote réel.",
+  "invariants": [
+    {
+      "id": "mathilde-humble-origin",
+      "scene_id": "scene-01",
+      "critical": true,
+      "statement": "Mathilde Loisel est née dans une famille d’employés.",
+      "subject": "Mathilde Loisel",
+      "predicate": "origine_sociale",
+      "object": "famille d’employés",
+      "evidence": "dans une famille d’employés",
+      "query": "l’origine sociale de Mathilde Loisel et sa famille d’employés"
+    },
+    {
+      "id": "mathilde-marries-clerk",
+      "scene_id": "scene-01",
+      "critical": true,
+      "statement": "Mathilde Loisel épouse un petit commis du ministère de l’instruction publique.",
+      "subject": "Mathilde Loisel",
+      "predicate": "epouse",
+      "object": "un petit commis du ministère de l’instruction publique",
+      "evidence": "elle se laissa marier avec un petit commis du ministère de l’instruction publique",
+      "query": "Mathilde Loisel et le petit commis du ministère de l’instruction publique"
+    },
+    {
+      "id": "invitation-ministry-january-18",
+      "scene_id": "scene-02",
+      "critical": true,
+      "statement": "Le bal du ministère a lieu le lundi 18 janvier.",
+      "subject": "Bal du ministère",
+      "predicate": "date",
+      "object": "lundi 18 janvier",
+      "evidence": "le lundi 18 janvier",
+      "query": "la date du bal du ministère et le lundi 18 janvier"
+    },
+    {
+      "id": "husband-gives-400-francs",
+      "scene_id": "scene-02",
+      "critical": true,
+      "statement": "Loisel donne quatre cents francs à Mathilde pour sa robe.",
+      "subject": "Loisel",
+      "predicate": "finance_la_robe",
+      "object": "quatre cents francs",
+      "evidence": "Je te donne quatre cents francs",
+      "query": "la somme donnée par Loisel pour la robe et les quatre cents francs"
+    },
+    {
+      "id": "forestier-lends-diamond-necklace",
+      "scene_id": "scene-03",
+      "critical": true,
+      "statement": "Madame Forestier prête sa rivière de diamants à Mathilde Loisel.",
+      "subject": "Madame Forestier",
+      "predicate": "pret_a_mathilde",
+      "object": "rivière de diamants",
+      "evidence": "— Peux-tu me prêter cela, rien que cela ?\n\n— Mais oui, certainement.",
+      "query": "le prêt de la rivière de diamants par Madame Forestier à Mathilde"
+    },
+    {
+      "id": "mathilde-success-at-ball",
+      "scene_id": "scene-04",
+      "critical": false,
+      "statement": "Mathilde Loisel rencontre un grand succès au bal du ministère.",
+      "subject": "Mathilde Loisel",
+      "predicate": "succes_au_bal",
+      "object": "grand succès au bal du ministère",
+      "evidence": "Mme Loisel eut un succès",
+      "query": "le succès de Mathilde Loisel au bal du ministère"
+    },
+    {
+      "id": "necklace-last-seen-in-vestibule",
+      "scene_id": "scene-04",
+      "critical": true,
+      "statement": "Mathilde touche la rivière pour la dernière fois dans le vestibule du ministère.",
+      "subject": "Rivière de Madame Forestier",
+      "predicate": "derniere_position_connue",
+      "object": "vestibule du Ministère",
+      "evidence": "Oui, je l’ai touchée dans le vestibule du Ministère",
+      "query": "où Mathilde touche la rivière dans le vestibule du Ministère"
+    },
+    {
+      "id": "necklace-lost-after-ball",
+      "scene_id": "scene-04",
+      "critical": true,
+      "statement": "Mathilde Loisel perd la rivière de Madame Forestier après le bal.",
+      "subject": "Mathilde Loisel",
+      "predicate": "perd",
+      "object": "rivière de Madame Forestier",
+      "evidence": "je n’ai plus la rivière de madame Forestier",
+      "query": "la perte de la rivière de Madame Forestier par Mathilde après le bal"
+    },
+    {
+      "id": "replacement-cost-36000",
+      "scene_id": "scene-05",
+      "critical": true,
+      "statement": "La rivière de remplacement est achetée trente-six mille francs.",
+      "subject": "Rivière de remplacement",
+      "predicate": "prix_achat",
+      "object": "trente-six mille francs",
+      "evidence": "Il valait quarante mille francs. On le leur laisserait à trente-six mille",
+      "query": "le prix d’achat de la rivière de remplacement et les trente-six mille francs"
+    },
+    {
+      "id": "loisel-inheritance-18000",
+      "scene_id": "scene-05",
+      "critical": false,
+      "statement": "Loisel utilise les dix-huit mille francs laissés par son père.",
+      "subject": "Loisel",
+      "predicate": "heritage",
+      "object": "dix-huit mille francs",
+      "evidence": "Loisel possédait dix-huit mille francs que lui avait laissés son père",
+      "query": "l’héritage de Loisel et les dix-huit mille francs de son père"
+    },
+    {
+      "id": "forestier-does-not-notice-substitution",
+      "scene_id": "scene-05",
+      "critical": true,
+      "statement": "Madame Forestier ne remarque pas la substitution de sa rivière.",
+      "subject": "Madame Forestier",
+      "predicate": "ne_remarque_pas",
+      "object": "substitution de la rivière",
+      "evidence": "Elle n’ouvrit pas l’écrin",
+      "query": "Madame Forestier ouvre l’écrin et remarque la substitution de la rivière"
+    },
+    {
+      "id": "debt-lasts-ten-years",
+      "scene_id": "scene-06",
+      "critical": true,
+      "statement": "La vie de remboursement des Loisel dure dix ans.",
+      "subject": "Dette des Loisel",
+      "predicate": "duree",
+      "object": "dix ans",
+      "evidence": "Et cette vie dura dix ans",
+      "query": "la durée de la dette des Loisel et les dix ans"
+    },
+    {
+      "id": "debt-fully-repaid",
+      "scene_id": "scene-06",
+      "critical": true,
+      "statement": "Les Loisel ont intégralement remboursé leur dette au bout de dix ans.",
+      "subject": "Dette des Loisel",
+      "predicate": "statut",
+      "object": "intégralement remboursée",
+      "evidence": "Au bout de dix ans, ils avaient tout restitué",
+      "query": "le remboursement intégral de la dette des Loisel au bout de dix ans"
+    },
+    {
+      "id": "mathilde-confesses-replacement",
+      "scene_id": "scene-07",
+      "critical": true,
+      "statement": "Mathilde avoue à Madame Forestier avoir rapporté une autre rivière et l’avoir payée pendant dix ans.",
+      "subject": "Mathilde Loisel",
+      "predicate": "avoue_a_forestier",
+      "object": "remplacement de la rivière payé pendant dix ans",
+      "evidence": "Je t’en ai rapporté une autre toute pareille. Et voilà dix ans que nous la payons",
+      "query": "l’aveu de Mathilde à Forestier sur une autre rivière payée pendant dix ans"
+    },
+    {
+      "id": "original-necklace-fake",
+      "scene_id": "scene-07",
+      "critical": true,
+      "statement": "La rivière originale de Madame Forestier était fausse et valait au plus cinq cents francs.",
+      "subject": "Rivière originale de Madame Forestier",
+      "predicate": "nature_et_valeur",
+      "object": "fausse, au plus cinq cents francs",
+      "evidence": "Mais la mienne était fausse. Elle valait au plus cinq cents francs",
+      "query": "la rivière originale de Madame Forestier était fausse et valait cinq cents francs"
+    }
+  ],
+  "conflict_cases": [
+    {
+      "id": "lost-original-vs-returned-replacement",
+      "label": "compatible",
+      "synthetic": false,
+      "scene_ids": ["scene-04", "scene-05", "scene-07"],
+      "invariant_ids": ["necklace-lost-after-ball", "forestier-does-not-notice-substitution", "mathilde-confesses-replacement"],
+      "rationale": "La perte porte sur la rivière originale ; le retour porte sur une rivière de remplacement explicitement différente."
+    },
+    {
+      "id": "original-vs-replacement-value",
+      "label": "noise",
+      "synthetic": false,
+      "scene_ids": ["scene-05", "scene-07"],
+      "invariant_ids": ["replacement-cost-36000", "original-necklace-fake"],
+      "rationale": "Les deux valeurs décrivent des rivières différentes ; les rapprocher uniquement par un prédicat de prix serait du bruit."
+    },
+    {
+      "id": "beauty-before-and-after-debt",
+      "label": "evolution",
+      "synthetic": false,
+      "scene_ids": ["scene-04", "scene-06"],
+      "evidence": ["Mme Loisel eut un succès", "Mme Loisel semblait vieille"],
+      "rationale": "L’apparence de Mathilde change après dix ans de travail ; ces constats temporellement distincts ne sont pas contradictoires."
+    },
+    {
+      "id": "controlled-debt-status",
+      "label": "contradiction",
+      "synthetic": true,
+      "scene_ids": ["scene-06"],
+      "invariant_ids": ["debt-fully-repaid"],
+      "statement": "La dette des Loisel est toujours impayée après dix ans.",
+      "subject": "Dette des Loisel",
+      "predicate": "statut",
+      "object": "toujours impayée",
+      "evidence": "tout, avec le taux de l’usure, et l’accumulation des intérêts superposés",
+      "rationale": "Contradiction synthétique ajoutée uniquement pour tester la détection et la revue ; elle ne provient pas du texte source."
+    }
+  ]
+}

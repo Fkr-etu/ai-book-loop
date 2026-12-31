@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "la-parure",
+  "title": "La Parure",
+  "author": "Guy de Maupassant",
+  "language": "fr",
+  "first_publication": "1884",
+  "source": {
+    "name": "Wikisource — Textes validés",
+    "url": "https://fr.wikisource.org/wiki/Contes_du_jour_et_de_la_nuit_(%C3%A9d._Flammarion,_1885)/La_Parure",
+    "oldid": "15482941",
+    "edition": "Contes du jour et de la nuit, C. Marpon et E. Flammarion, 1885, p. 73-93",
+    "rights": "Texte original français du domaine public, auteur mort en 1893 ; aucune traduction moderne."
+  },
+  "segmentation": "Les sept scènes correspondent aux segments séparés par les six marqueurs ⁂ de la source.",
+  "scenes": [
+    {
+      "id": "scene-01",
+      "number": 1,
+      "title": "Une existence de regret",
+      "path": "scenes/01.md",
+      "sha256": "b5ad50b98e0c3b58512bdccad4aa9bed2e329884f14531d0f4f191534e569192"
+    },
+    {
+      "id": "scene-02",
+      "number": 2,
+      "title": "L'invitation et la robe",
+      "path": "scenes/02.md",
+      "sha256": "591ed142a608b5a972008aa28ac3220ab056742b0c7a1835b29504413dde9198"
+    },
+    {
+      "id": "scene-03",
+      "number": 3,
+      "title": "Le prêt de la rivière",
+      "path": "scenes/03.md",
+      "sha256": "7ac3db3b61e91b038f11d2acc837d88cbb2a183bc1cb38b2049cdda830b68356"
+    },
+    {
+      "id": "scene-04",
+      "number": 4,
+      "title": "Le bal et la perte",
+      "path": "scenes/04.md",
+      "sha256": "0f8deca67a15d50c47b12c8516b31cf5fb065161211997c64c65017bdebec6ec"
+    },
+    {
+      "id": "scene-05",
+      "number": 5,
+      "title": "Le remplacement",
+      "path": "scenes/05.md",
+      "sha256": "0f24cc0e7586f85e94063044ef92f403183944970f6641052aada6b6edbe926b"
+    },
+    {
+      "id": "scene-06",
+      "number": 6,
+      "title": "Dix ans de dette",
+      "path": "scenes/06.md",
+      "sha256": "ef644b559ebf49cd7dee3f207fed65563e9766241b1192ad80e1966c830ef946"
+    },
+    {
+      "id": "scene-07",
+      "number": 7,
+      "title": "La rencontre et la vérité",
+      "path": "scenes/07.md",
+      "sha256": "643a7bd7e2deaed87a94941ca235ba38e45081bc1d0a3afb573f8a3feead9a9b"
+    }
+  ]
+}
