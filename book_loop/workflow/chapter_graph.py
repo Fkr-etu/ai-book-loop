@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from threading import Lock
 from time import monotonic
 from typing import Literal
 from uuid import uuid4
@@ -41,9 +40,6 @@ class ChapterWorkflowState:
 class ChapterWorkflow:
     """Generate, validate, review and correct a chapter with durable checkpoints."""
 
-    _locks: dict[str, Lock] = {}
-    _locks_guard = Lock()
-
     def __init__(self, *, repository: BookRepository, writer: WriterAgent, reviewer: ReviewerAgent, summarizer: SummarizerAgent, context_builder: ContextBuilder, linter: ChapterLinter, corrector: CorrectorAgent | None = None, linguistic_validator_factory: Callable[[BookState], LinguisticValidationService] | None = None, linguistic_contextualizer: Callable[[str, list[Diagnostic]], list[Diagnostic]] | None = None, linguistic_language: str = "fr", max_retries: int = 3, review_threshold: int = 7, workflow_store: WorkflowRunStore, observability: ObservabilityPort | None = None) -> None:
         if max_retries <= 0:
             raise ValueError("max_retries must be positive")
@@ -63,11 +59,6 @@ class ChapterWorkflow:
         self.review_threshold = review_threshold
         self.workflow_store = workflow_store
         self.observability = observability
-
-    @classmethod
-    def _lock_for(cls, key: str) -> Lock:
-        with cls._locks_guard:
-            return cls._locks.setdefault(key, Lock())
 
     def start_run(self, *, book_id: str, chapter_number: int, idempotency_key: str) -> ChapterWorkflowRun:
         """Create or retrieve a durable run without executing workflow steps."""
@@ -101,11 +92,15 @@ class ChapterWorkflow:
                 return attempt
             attempt += 1
 
-    def _write_impl(self, state: ChapterWorkflowState) -> dict:
+    def _generate_draft(self, state: ChapterWorkflowState, attempt: int) -> str:
         context = self.context_builder.for_chapter(state.book, state.chapter_number)
         draft = self.writer.write(context=context)
-        attempt = self._next_attempt(state)
         self.repository.save_chapter_version(state.book.id, state.chapter_number, attempt, draft)
+        return draft
+
+    def _write_impl(self, state: ChapterWorkflowState) -> dict:
+        attempt = self._next_attempt(state)
+        draft = self._generate_draft(state, attempt)
         return {"draft": draft, "attempt": attempt}
 
     def _write(self, state: ChapterWorkflowState) -> dict:
@@ -158,28 +153,35 @@ class ChapterWorkflow:
         self._emit("ChapterApproved" if result["decision"] == ReviewDecision.ACCEPT.value else "IssueDetected", state, status="approved" if result["decision"] == ReviewDecision.ACCEPT.value else "detected", decision=result["decision"], review_score=result["review_score"], issue_count=len(result["review"].issues))
         return result
 
-    def _correct_impl(self, state: ChapterWorkflowState) -> dict:
+    def _correct_draft(self, state: ChapterWorkflowState, attempt: int) -> str:
         if state.review is None:
             raise ValueError("A review is required before correction")
         context = self.context_builder.for_chapter(state.book, state.chapter_number)
         draft = self.corrector.correct(context=context, draft=state.draft, review=state.review)
-        attempt = self._next_attempt(state)
         self.repository.save_chapter_version(state.book.id, state.chapter_number, attempt, draft)
+        return draft
+
+    def _correct_impl(self, state: ChapterWorkflowState) -> dict:
+        attempt = self._next_attempt(state)
+        draft = self._correct_draft(state, attempt)
         return {"draft": draft, "attempt": attempt}
 
     def _correct(self, state: ChapterWorkflowState) -> dict:
         self._emit("CorrectionStarted", state, status="started")
         return self._timed("CorrectionCompleted", state, lambda: self._correct_impl(state))
 
-    def _summarize_impl(self, state: ChapterWorkflowState) -> dict:
-        context = self.context_builder.for_chapter(state.book, state.chapter_number)
-        summary = self.summarizer.summarize(context=context, chapter=state.draft)
+    def _approve_summary(self, state: ChapterWorkflowState, summary: str) -> None:
         book = self.repository.get(state.book.id)
         chapter = next(c for c in book.chapters if c.number == state.chapter_number)
         chapter.status = ChapterStatus.APPROVED
         chapter.current_version = state.attempt
         chapter.summary = summary
         self.repository.save(book)
+
+    def _summarize_impl(self, state: ChapterWorkflowState) -> dict:
+        context = self.context_builder.for_chapter(state.book, state.chapter_number)
+        summary = self.summarizer.summarize(context=context, chapter=state.draft)
+        self._approve_summary(state, summary)
         return {"summary": summary}
 
     def _summarize(self, state: ChapterWorkflowState) -> dict:
@@ -215,58 +217,56 @@ class ChapterWorkflow:
         state = self._state_from_run(book, run)
         self._emit("WorkflowStarted", state, status="started")
         while run.status == WorkflowRunStatus.RUNNING:
+            state = self._state_from_run(book, run)
             if run.step == WorkflowStep.WRITE:
                 if run.attempt == 0:
                     run.attempt = self._next_attempt(state)
                     self._checkpoint(run)
+                    state = self._state_from_run(book, run)
                 try:
-                    draft = self.repository.get_chapter_version(book.id, run.chapter_number, run.attempt)
+                    run.draft = self.repository.get_chapter_version(book.id, run.chapter_number, run.attempt)
                 except KeyError:
-                    context = self.context_builder.for_chapter(book, run.chapter_number)
-                    started = monotonic()
-                    try:
-                        draft = self.writer.write(context=context)
-                    except Exception as exc:
-                        self._emit("ChapterGenerated", state, status="error", duration_ms=int((monotonic() - started) * 1000), error_type=type(exc).__name__, error=str(exc))
-                        raise
-                    self.repository.save_chapter_version(book.id, run.chapter_number, run.attempt, draft)
-                    self._emit("ChapterGenerated", state, duration_ms=int((monotonic() - started) * 1000))
-                run.draft = draft
+                    run.draft = self._timed("ChapterGenerated", state, lambda: self._generate_draft(state, run.attempt))
                 run.step = WorkflowStep.REVIEW
                 self._checkpoint(run)
-                state = self._state_from_run(book, run)
                 continue
 
             if run.step == WorkflowStep.REVIEW:
-                state = self._state_from_run(book, run)
-                result = self._review(state) if run.review is None else {"decision": run.decision, "review_score": run.review.score, "review": run.review}
-                run.review = result["review"]
-                run.decision = result["decision"]
-                run.step = WorkflowStep.SUMMARIZE if run.decision == ReviewDecision.ACCEPT.value else WorkflowStep.CORRECT if run.decision == ReviewDecision.RETRY.value else WorkflowStep.REVIEW
-                if run.step == WorkflowStep.REVIEW:
+                if run.review is None:
+                    result = self._review(state)
+                    run.review = result["review"]
+                    run.decision = result["decision"]
+                if run.decision == ReviewDecision.RETRY.value:
+                    run.step = WorkflowStep.CORRECT
+                    run.pending_attempt = self._next_attempt(state)
+                elif run.decision == ReviewDecision.ACCEPT.value:
+                    run.step = WorkflowStep.SUMMARIZE
+                    run.pending_attempt = None
+                else:
+                    run.step = WorkflowStep.REVIEW
                     run.status = WorkflowRunStatus.NEEDS_REVIEW
+                    run.pending_attempt = None
                 self._checkpoint(run)
                 continue
 
             if run.step == WorkflowStep.CORRECT:
-                state = self._state_from_run(book, run)
-                next_attempt = self._next_attempt(state)
-                run.attempt = next_attempt
-                self._checkpoint(run)
+                next_attempt = run.pending_attempt
+                if next_attempt is None:
+                    next_attempt = self._next_attempt(state)
+                    if run.attempt > 0:
+                        try:
+                            self.repository.get_chapter_version(book.id, run.chapter_number, run.attempt)
+                        except KeyError:
+                            next_attempt = run.attempt
+                    run.pending_attempt = next_attempt
+                    self._checkpoint(run)
                 try:
-                    draft = self.repository.get_chapter_version(book.id, run.chapter_number, next_attempt)
+                    run.draft = self.repository.get_chapter_version(book.id, run.chapter_number, next_attempt)
                 except KeyError:
-                    context = self.context_builder.for_chapter(book, run.chapter_number)
-                    started = monotonic()
                     self._emit("CorrectionStarted", state, status="started")
-                    try:
-                        draft = self.corrector.correct(context=context, draft=run.draft, review=run.review)
-                    except Exception as exc:
-                        self._emit("CorrectionCompleted", state, status="error", duration_ms=int((monotonic() - started) * 1000), error_type=type(exc).__name__, error=str(exc))
-                        raise
-                    self.repository.save_chapter_version(book.id, run.chapter_number, next_attempt, draft)
-                    self._emit("CorrectionCompleted", state, duration_ms=int((monotonic() - started) * 1000))
-                run.draft = draft
+                    run.draft = self._timed("CorrectionCompleted", state, lambda: self._correct_draft(state, next_attempt))
+                run.attempt = next_attempt
+                run.pending_attempt = None
                 run.review = None
                 run.decision = None
                 run.step = WorkflowStep.REVIEW
@@ -275,13 +275,9 @@ class ChapterWorkflow:
 
             if run.step == WorkflowStep.SUMMARIZE:
                 if run.summary is None:
-                    run.summary = self.summarizer.summarize(context=self.context_builder.for_chapter(book, run.chapter_number), chapter=run.draft)
-                updated_book = self.repository.get(book.id)
-                chapter = next(c for c in updated_book.chapters if c.number == run.chapter_number)
-                chapter.status = ChapterStatus.APPROVED
-                chapter.current_version = run.attempt
-                chapter.summary = run.summary
-                self.repository.save(updated_book)
+                    run.summary = self._summarize(state)["summary"]
+                else:
+                    self._approve_summary(state, run.summary)
                 run.status = WorkflowRunStatus.COMPLETED
                 self._checkpoint(run)
                 self._emit("WorkflowCompleted", self._state_from_run(book, run), status="completed")
@@ -292,7 +288,7 @@ class ChapterWorkflow:
         if not book.outline_approved:
             raise ValueError("The author must approve the outline before generating chapters")
         key = idempotency_key or str(uuid4())
-        with self._lock_for(f"{book.id}:{chapter_number}:{key}"):
+        with self.workflow_store.lock(book_id=book.id, chapter_number=chapter_number, idempotency_key=key):
             run = self.start_run(book_id=book.id, chapter_number=chapter_number, idempotency_key=key)
             if run.status in {WorkflowRunStatus.COMPLETED, WorkflowRunStatus.NEEDS_REVIEW}:
                 return self._state_from_run(book, run)

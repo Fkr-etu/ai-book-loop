@@ -61,7 +61,7 @@ The MVP distinguishes **content state** from **execution state**:
 - the same `(book, chapter, idempotency_key)` does not intentionally execute a completed/terminal run again;
 - recovery reuses persisted chapter state after a process crash;
 - production persistence is PostgreSQL/Cloud SQL; SQLite is limited to isolated/local compatibility where explicitly supported;
-- duplicate-run serialization is currently process-local; cross-process worker claiming/leases are not part of the MVP.
+- duplicate-run execution is serialized through the configured workflow-store lock; PostgreSQL uses an advisory lock for the full run identity, while exactly-once external LLM invocation remains outside the guarantee.
 
 ## Canon and consistency boundary
 

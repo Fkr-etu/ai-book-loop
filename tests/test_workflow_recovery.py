@@ -1,9 +1,13 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
 from book_loop.agents.reviewer import ReviewerAgent
 from book_loop.agents.summarizer import SummarizerAgent
 from book_loop.agents.writer import WriterAgent
 from book_loop.application.services.context import ContextBuilder
 from book_loop.application.services.linter import ChapterLinter
 from book_loop.domain.models import BookState, Chapter, Outline, SceneReview
+from book_loop.domain.workflow import WorkflowStep
 from book_loop.infrastructure.database.workflow_store import InMemoryWorkflowRunStore
 from book_loop.workflow.chapter_graph import ChapterWorkflow
 
@@ -115,3 +119,79 @@ def test_checkpoint_can_be_resumed_by_a_new_workflow_instance():
     assert result.summary == "Canonical chapter summary."
     assert len(repository.versions) == 1
     assert llm.calls == 2  # reviewer + summarizer; the writer was not called after restart
+
+
+def test_checkpoint_reuses_a_persisted_corrected_version() -> None:
+    book = make_book()
+    repository = InMemoryRepository(book)
+    store = InMemoryWorkflowRunStore()
+    run = store.get_or_create(book_id=book.id, chapter_number=1, idempotency_key="request-3")
+    run.attempt = 1
+    run.pending_attempt = 2
+    run.draft = "Initial draft"
+    run.step = WorkflowStep.CORRECT
+    run.review = SceneReview(score=4, approved=False, issues=["Weak opening"], suggestions=[])
+    run.decision = "retry"
+    store.save(run)
+    repository.save_chapter_version(book.id, 1, 1, "Initial draft")
+    repository.save_chapter_version(book.id, 1, 2, "Persisted corrected draft")
+
+    restarted, llm = make_workflow(book, repository, store)
+    result = restarted.run(book=book, chapter_number=1, idempotency_key="request-3")
+
+    assert result.draft == "Persisted corrected draft"
+    assert result.attempt == 2
+    assert result.summary == "Canonical chapter summary."
+    assert len(repository.versions) == 2
+    assert llm.calls == 2
+
+
+def test_checkpoint_does_not_skip_a_reserved_correction_version() -> None:
+    book = make_book()
+    repository = InMemoryRepository(book)
+    store = InMemoryWorkflowRunStore()
+    run = store.get_or_create(book_id=book.id, chapter_number=1, idempotency_key="request-4")
+    run.attempt = 1
+    run.pending_attempt = 2
+    run.draft = "Initial draft"
+    run.step = WorkflowStep.CORRECT
+    run.review = SceneReview(score=4, approved=False, issues=["Weak opening"], suggestions=[])
+    run.decision = "retry"
+    store.save(run)
+    repository.save_chapter_version(book.id, 1, 1, "Initial draft")
+
+    restarted, llm = make_workflow(book, repository, store)
+    result = restarted.run(book=book, chapter_number=1, idempotency_key="request-4")
+
+    assert result.attempt == 2
+    assert [item[2] for item in repository.versions] == [1, 2]
+    assert llm.calls == 3
+
+
+def test_in_memory_lock_serializes_the_same_run_across_callers() -> None:
+    store = InMemoryWorkflowRunStore()
+    first_entered = Event()
+    release_first = Event()
+    second_acquired = Event()
+
+    def first_caller() -> None:
+        with store.lock(book_id="book", chapter_number=1, idempotency_key="shared"):
+            first_entered.set()
+            assert release_first.wait(timeout=2)
+
+    def second_caller() -> None:
+        assert first_entered.wait(timeout=2)
+        with store.lock(book_id="book", chapter_number=1, idempotency_key="shared"):
+            second_acquired.set()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(first_caller)
+        assert first_entered.wait(timeout=2)
+        second = pool.submit(second_caller)
+        try:
+            assert not second_acquired.wait(timeout=0.05)
+        finally:
+            release_first.set()
+        assert second_acquired.wait(timeout=2)
+        first.result(timeout=2)
+        second.result(timeout=2)

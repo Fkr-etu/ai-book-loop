@@ -155,4 +155,12 @@ class PostgresWorkflowRunStore:
         row = self._connection.execute("SELECT state FROM workflow_runs WHERE book_id = ? AND chapter_number = ? ORDER BY updated_at DESC, created_at DESC LIMIT 1", (book_id, chapter_number)).fetchone(); return ChapterWorkflowRun.model_validate(json.loads(row["state"])) if row is not None else None
     def save(self, run: ChapterWorkflowRun) -> None:
         self._connection.execute("UPDATE workflow_runs SET status = ?, state = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (run.status.value, json.dumps(run.model_dump(mode="json")), run.id)); self._connection.commit()
+    @contextmanager
+    def lock(self, *, book_id: str, chapter_number: int, idempotency_key: str) -> Iterator[None]:
+        key = f"chapter-workflow:{book_id}:{chapter_number}:{idempotency_key}"
+        self._connection.execute("SELECT pg_advisory_lock(hashtextextended(?, 0))", (key,)).fetchone()
+        try:
+            yield
+        finally:
+            self._connection.execute("SELECT pg_advisory_unlock(hashtextextended(?, 0))", (key,)).fetchone()
     def close(self) -> None: self._connection.close()

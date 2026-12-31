@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from threading import Lock
 
 from book_loop.domain.workflow import ChapterWorkflowRun
 
@@ -10,6 +13,17 @@ class InMemoryWorkflowRunStore:
 
     def __init__(self) -> None:
         self.runs: dict[tuple[str, int, str], ChapterWorkflowRun] = {}
+        self._locks: dict[tuple[str, int, str], Lock] = {}
+        self._locks_guard = Lock()
+
+    def _lock_for(self, key: tuple[str, int, str]) -> Lock:
+        with self._locks_guard:
+            return self._locks.setdefault(key, Lock())
+
+    @contextmanager
+    def lock(self, *, book_id: str, chapter_number: int, idempotency_key: str) -> Iterator[None]:
+        with self._lock_for((book_id, chapter_number, idempotency_key)):
+            yield
 
     def get_or_create(self, *, book_id: str, chapter_number: int, idempotency_key: str) -> ChapterWorkflowRun:
         key = (book_id, chapter_number, idempotency_key)

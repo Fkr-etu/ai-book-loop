@@ -13,7 +13,7 @@ A completed or `needs_review` run is returned without invoking Writer, Reviewer,
 The run persists:
 
 - current step (`write`, `review`, `correct`, `summarize`);
-- attempt/version number;
+- attempt/version number and the reserved correction attempt (`pending_attempt`);
 - draft;
 - review and decision;
 - summary;
@@ -21,7 +21,7 @@ The run persists:
 
 The workflow reserves an attempt before invoking an LLM. If the process stops after the chapter version is persisted but before the checkpoint advances, recovery loads that version instead of generating another draft.
 
-The same rule applies to corrected versions: an already persisted version is reused during recovery.
+The same rule applies to corrected versions: an already persisted version is reused during recovery. A correction reserves its target in `pending_attempt` before calling the LLM, so a restart cannot skip that version when the corrected draft has not been persisted yet.
 
 ## Failure semantics
 
@@ -33,7 +33,7 @@ A successful run ends in `completed` only after the accepted chapter state and s
 
 Chapter workflow checkpoints are persisted through the configured `WorkflowRunStore`. Production uses PostgreSQL; in-memory storage remains available for isolated tests and lightweight callers.
 
-The uniqueness constraint on `(book_id, chapter_number, idempotency_key)` makes run creation idempotent at the database boundary. Same-process duplicate execution is also serialized by a per-run lock.
+The uniqueness constraint on `(book_id, chapter_number, idempotency_key)` makes run creation idempotent at the database boundary. Execution is serialized by the configured store lock: PostgreSQL uses a session advisory lock derived from the full run identity, released on completion, error or connection loss; the in-memory store uses a per-run threading lock for isolated callers.
 
 This checkpoint mechanism is deliberately distinct from the long-running analysis queue. Analysis jobs use the PostgreSQL `analysis_jobs` table and worker leases described in [`async-analysis-jobs.md`](./async-analysis-jobs.md). The analysis worker provides distributed job claiming and recovery; it does not turn chapter generation into an exactly-once LLM operation.
 
@@ -53,6 +53,6 @@ The current implementation provides:
 - recovery after version persistence without regenerating the same version;
 - no replay of completed or terminal runs with the same idempotency key;
 - bounded retry behavior;
-- same-process duplicate execution serialization.
+- duplicate execution serialization through the configured store lock, including across PostgreSQL-backed processes.
 
 For long-running analyses, the separate PostgreSQL job queue additionally provides transactional claiming with `FOR UPDATE SKIP LOCKED`, worker leases, heartbeats and reclaim after worker failure.

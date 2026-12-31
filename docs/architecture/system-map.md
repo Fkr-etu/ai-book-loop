@@ -52,7 +52,7 @@ Domain models       Workflow orchestration
        Infrastructure
        +-----------+-----------+
        |           |           |
-     SQLite      LLM        Config
+     PostgreSQL  LLM        Config
 
 Knowledge / consistency path:
 

@@ -102,7 +102,7 @@ Detection does not decide which assertion is true. Explicit author/application r
 
 ### Workflow
 
-`ChapterWorkflow` coordinates one chapter generation run. It exposes a LangGraph-compatible `build()` graph for compatibility, but the production `run()` path uses durable persisted workflow state for restartability.
+`ChapterWorkflow` coordinates one chapter generation run. It exposes a LangGraph-compatible `build()` graph for compatibility, but the production `run()` path uses durable persisted workflow state for restartability. Both paths share the same business operations, and the configured run store serializes execution by run identity (PostgreSQL advisory lock in production).
 
 ```text
 START
