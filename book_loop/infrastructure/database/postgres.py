@@ -78,6 +78,8 @@ class PostgresBookRepository(BookRepositoryMixin):
         self._connection._connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_active_canonical_fact ON canonical_facts(book_id, subject, predicate) WHERE active = TRUE")
         self._connection._connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_conflict_assertion_pair ON conflicts(left_assertion_id, right_assertion_id)")
         self._connection.commit()
+    def close(self) -> None:
+        self._connection.close()
     @contextmanager
     def transaction(self) -> Iterator[None]:
         with self._connection.transaction(): yield

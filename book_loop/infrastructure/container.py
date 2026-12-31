@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import ExitStack
+
 from book_loop.agents.outline import OutlineAgent
 from book_loop.agents.reviewer import ReviewerAgent
 from book_loop.agents.summarizer import SummarizerAgent
@@ -70,6 +72,7 @@ class Container:
     """Composition root: infrastructure wiring lives here, not in the domain."""
 
     def __init__(self, settings: Settings | None = None) -> None:
+        self._closed = False
         self.settings = settings or Settings()
         if not self.settings.database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
             raise ValueError("Unsupported DATABASE_URL; PostgreSQL is required (postgresql://...)")
@@ -157,3 +160,18 @@ class Container:
     def get_analysis_job(self) -> GetAnalysisJob: return GetAnalysisJob(self.repository, self.analysis_job_store)
     def analyze_canon_change(self) -> AnalyzeCanonChange: return AnalyzeCanonChange(self.repository)
     def grill(self) -> Grill: return self.grill_agent
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        with ExitStack() as resources:
+            for resource in (
+                self.repository,
+                self.billing_repository,
+                self.auth_rate_limiter,
+                self.workflow_store,
+                self.analysis_job_store,
+                self.observability,
+            ):
+                resources.callback(resource.close)

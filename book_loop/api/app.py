@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -21,7 +24,14 @@ def create_app(container: Container | None = None) -> FastAPI:
     if container is None:
         container = Container()
 
-    app = FastAPI(title="AI Book Loop API", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            container.close()
+
+    app = FastAPI(title="AI Book Loop API", version="0.1.0", lifespan=lifespan)
     app.state.container = container
 
     @app.get("/health")

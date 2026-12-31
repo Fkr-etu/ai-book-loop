@@ -47,6 +47,10 @@ The current workflow persists review data and workflow-run checkpoints as separa
 
 Duplicate execution is serialized by the configured `WorkflowRunStore` lock. PostgreSQL uses an advisory lock for the full run identity across processes; the in-memory store serializes isolated local callers. This coordinates execution but does not guarantee exactly-once external LLM invocation.
 
+## PostgreSQL connection lifecycle
+
+The FastAPI lifespan closes its `Container`, which closes all six PostgreSQL-backed resources. Tests also track every connection opened through `psycopg.connect` and close them after each test, including connections from directly constructed repositories and partially initialized containers. Use `with TestClient(create_app(container)) as client:` when a test needs to verify shutdown behavior explicitly.
+
 ## CI
 
 The GitHub Actions pipeline is the required gate before merging. It separates concerns:
