@@ -45,7 +45,7 @@ Location: `book_loop/application/use_cases/detect_conflicts.py`
 
 Responsibility: detect contradictions between persisted assertions in one book.
 
-Current V1 rule: two non-rejected assertions conflict when they have the same normalized subject and predicate but different normalized objects.
+Candidate pairs are indexed by normalized subject and predicate before classification, avoiding comparisons between unrelated assertions. `classify_pair()` then applies the shared object, predicate-semantics, temporal and epistemic rules; only eligible candidates are persisted as conflicts. Unknown predicates remain conservative.
 
 ### `AssertionConsistencyDetector`
 
@@ -157,15 +157,15 @@ Location: `book_loop/application/services/canon_validation.py`
 
 Responsibility: compare assertions extracted from **new chapter text** with the book's active `CanonicalFact` records and emit `Diagnostic` objects for contradictions.
 
-This checker remains the source of truth for the existing chapter-validation path. Future consistency-engine integration should compose or adapt it rather than copy its comparison logic.
+This checker remains the source of truth for the existing chapter-validation path. It reuses `classify_pair()` with the shared predicate semantics and no temporal store: multi-valued and action/event predicates are not automatic contradictions, while unknown and temporal predicates remain conservative because new text has no inferred story position. Future consistency-engine integration should compose or adapt it rather than copy its comparison logic. The current checker accepts French (`fr` and `fr-fr`).
 
 ### `UnifiedConsistencyEngine`
 
 Location: `book_loop/application/use_cases/consistency_engine.py`
 
-Responsibility: compose registered detectors and deduplicate their `ConsistencyIssue` results using stable issue IDs.
+Responsibility: compose registered detectors and deduplicate their `ConsistencyIssue` results by stable issue ID and unordered assertion pair. The first projection wins, preserving persisted conflict status and review history; distinct assertion pairs remain distinct.
 
-Detectors are read-only projections: the narrative detectors do not persist conflicts and do not mutate Canon.
+Narrative detectors are read-only projections. `AssertionConsistencyDetector` persists conflicts through `DetectConflicts`; no detector mutates Canon.
 
 ### `AnalyzeConsistency`
 
@@ -183,7 +183,7 @@ The NLP layer must remain optional: importing the core application must not requ
 
 ## Identity, evidence and idempotency
 
-Narrative detector findings use deterministic UUID5 identities derived from the book, detector rule, and assertion pair. Re-running a detector therefore returns the same issue ID for the same pair.
+Narrative detector findings use deterministic UUID5 identities derived from the book, detector rule, and assertion pair. Re-running a detector therefore returns the same issue ID for the same pair. During fusion, the engine also suppresses duplicate projections of the same unordered assertion pair and never returns the same issue ID twice.
 
 Every finding projects both assertion statements and their available evidence excerpts into the shared `ConsistencyIssue` contract. Missing evidence does not cause a detector to invent provenance.
 

@@ -47,11 +47,11 @@ The workflow reserves an attempt before calling an LLM. On recovery, an already 
 
 Chapter execution state is persisted separately from `BookState` so workflow progress can survive process restart.
 
-`ChapterWorkflowRun` contains the durable run identifier, book/chapter identity, idempotency key, status, current step, attempt, draft, review, decision and accepted summary when available.
+`ChapterWorkflowRun` contains the durable run identifier, book/chapter identity, idempotency key, status, current step, attempt, reserved correction attempt (`pending_attempt`), draft, review, decision and accepted summary when available.
 
 A durable run is uniquely identified by `(book_id, chapter_number, idempotency_key)`. Repeating a completed or terminal run with the same key does not invoke agents again.
 
-Production workflow persistence uses PostgreSQL. In-memory storage is retained for isolated tests and lightweight callers.
+Production workflow persistence uses PostgreSQL. In-memory storage is retained for isolated tests and lightweight callers. The configured store serializes execution by run identity; PostgreSQL holds an advisory lock for the duration of the run.
 
 ## Analysis job
 

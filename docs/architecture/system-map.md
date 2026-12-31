@@ -98,7 +98,7 @@ There are **multiple consistency mechanisms with different responsibilities**. D
 
 **Purpose:** validate a piece of new chapter text against the book's currently active Canon.
 
-It extracts assertions from the supplied text, loads active canonical facts, and emits `Diagnostic` objects when the same subject/predicate has a different object.
+It extracts assertions from the supplied text, loads active canonical facts, and reuses `classify_pair()` with shared predicate semantics to emit `Diagnostic` objects. Multi-valued and action/event predicates are excluded; unknown and temporal predicates remain conservative when no reliable story position exists.
 
 This is already wired through `infrastructure/container.py` into the configured linguistic validation path.
 
@@ -108,11 +108,11 @@ This is already wired through `infrastructure/container.py` into the configured 
 
 **Purpose:** detect contradictions between persisted assertions in the corpus.
 
-It is evidence-backed and persisted. It does not decide which assertion is true.
+It is evidence-backed and persisted. Candidates are indexed by normalized subject and predicate before shared semantic, temporal and epistemic classification. It does not decide which assertion is true.
 
 ### 3. `UnifiedConsistencyEngine`
 
-**Purpose:** compose independent consistency detectors and deduplicate their author-facing `ConsistencyIssue` results using stable issue IDs.
+**Purpose:** compose independent consistency detectors and deduplicate their author-facing `ConsistencyIssue` results by stable issue ID and unordered assertion pair.
 
 Current implementation is composable but **sequential**, not concurrent. Parallel execution is a future optimization for expensive detectors, not a current behavior.
 

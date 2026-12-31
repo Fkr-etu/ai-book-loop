@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Protocol
 
 from book_loop.domain.epistemic import AssertionEpistemicStore, should_defer_conflict
 from book_loop.domain.models import Assertion
@@ -11,6 +13,12 @@ from book_loop.domain.predicate_semantics import (
     PredicateSemanticsRegistry,
 )
 from book_loop.domain.temporal import AssertionTemporalContextStore, TemporalRelation
+
+
+class Claim(Protocol):
+    subject: str
+    predicate: str
+    object: str
 
 
 class PairDisposition(StrEnum):
@@ -44,19 +52,41 @@ class ConflictCoverage:
     final_candidates: int
 
 
+def assertion_group_key(assertion: Claim) -> tuple[str, str]:
+    return assertion.subject.strip().casefold(), assertion.predicate.strip().casefold()
+
+
+def candidate_pair_indices(assertions: Sequence[Claim]) -> list[tuple[int, int]]:
+    groups: dict[tuple[str, str], list[int]] = {}
+    for index, assertion in enumerate(assertions):
+        groups.setdefault(assertion_group_key(assertion), []).append(index)
+    pairs = [
+        (group[left_index], group[right_index])
+        for group in groups.values()
+        for left_index in range(len(group))
+        for right_index in range(left_index + 1, len(group))
+    ]
+    pairs.sort()
+    return pairs
+
+
 def classify_pair(
-    left: Assertion,
-    right: Assertion,
+    left: Claim,
+    right: Claim,
     *,
     temporal_context_store: AssertionTemporalContextStore | None,
     predicate_semantics: PredicateSemanticsRegistry,
     epistemic_store: AssertionEpistemicStore | None = None,
 ) -> PairDisposition:
-    if left.id == right.id:
+    left_id = getattr(left, "id", None)
+    right_id = getattr(right, "id", None)
+    if left_id is not None and left_id == right_id:
         return PairDisposition.SUBJECT_MISMATCH
-    if left.subject.strip().casefold() != right.subject.strip().casefold():
+    left_group = assertion_group_key(left)
+    right_group = assertion_group_key(right)
+    if left_group[0] != right_group[0]:
         return PairDisposition.SUBJECT_MISMATCH
-    if left.predicate.strip().casefold() != right.predicate.strip().casefold():
+    if left_group[1] != right_group[1]:
         return PairDisposition.PREDICATE_MISMATCH
     if left.object.strip().casefold() == right.object.strip().casefold():
         return PairDisposition.SAME_OBJECT

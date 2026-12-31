@@ -14,7 +14,7 @@ Ingestion output is deliberately non-canonical. Assertions start with `proposed`
 - `AssertionExtractor` is an application-facing port.
 - `LLMAssertionExtractor` is an infrastructure adapter around the existing `LLMProvider` port.
 - `KnowledgeRepository` persists source documents, chunks, assertions, and evidence.
-- SQLite is the current persistence implementation; the schema is additive and keeps source material and provenance auditable.
+- PostgreSQL is the current persistence implementation; the schema is additive and keeps source material and provenance auditable.
 
 ## Invariants
 

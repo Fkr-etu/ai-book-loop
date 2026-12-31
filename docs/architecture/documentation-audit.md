@@ -71,7 +71,7 @@ When a document says a capability is planned, search the current repository and 
 
 - Production persistence is PostgreSQL/Cloud SQL. SQLite must not be described as the production persistence layer.
 - Long-running analysis execution uses PostgreSQL `analysis_jobs` and a separate worker with transactional claiming and leases.
-- Gemini is the current implemented LLM provider. Do not list OpenAI, Anthropic or Mistral as implemented providers without corresponding code.
+- Gemini is the default LLM provider; explicitly configured OpenAI-compatible Kimi, Minimax and DeepSeek targets also exist. Do not list other providers as implemented without corresponding code and configuration.
 - Stripe billing and workflow capacity controls are implemented; they must not remain described as future infrastructure.
 - The Critical Eye is an implemented MVP capability, but its conversation is intentionally not persisted and it does not mutate Canon or manuscript content.
 - Legal/commercial documents may still contain launch prerequisites and hypotheses; they must not be interpreted as proof of legal readiness or product-market fit.
@@ -81,7 +81,7 @@ When a document says a capability is planned, search the current repository and 
 - `ExtractChapterAssertions`: extraction/proposal of assertions from source material.
 - `DetectConflicts`: persisted assertion-vs-assertion conflict detection.
 - `CanonDiagnosticChecker`: new-text-vs-active-Canon diagnostics.
-- `UnifiedConsistencyEngine`: detector composition and stable deduplication.
+- `UnifiedConsistencyEngine`: detector composition and deduplication by stable issue ID and unordered assertion pair.
 - `ConsistencyIssue`: author-facing consistency projection, not Canon truth.
 - Canon promotion/review remains an explicit author decision.
 
