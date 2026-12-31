@@ -48,6 +48,7 @@ This directory is the project's canonical knowledge base. Keep documentation sma
 
 - `development/setup.md` — local setup and project commands.
 - `development/testing.md` — testing strategy.
+- `benchmarks/la-parure.md` — source-grounded story harness and provider evaluation protocol.
 - `development/configuration.md` — configuration rules.
 - `development/migrations.md` — database migration guidance.
 - `development/contributing.md` — contribution workflow.

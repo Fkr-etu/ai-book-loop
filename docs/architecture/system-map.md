@@ -164,6 +164,8 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 - `docs/architecture/consistency-engine.md`
 - `docs/architecture/document-ingestion.md`
 - `docs/architecture/decisions/001-canonical-knowledge-engine.md`
+- `docs/architecture/decisions/0010-versioned-document-chunking.md`
+- `docs/benchmarks/la-parure.md`
 
 ### Frontend
 

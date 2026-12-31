@@ -51,6 +51,10 @@ Duplicate execution is serialized by the configured `WorkflowRunStore` lock. Pos
 
 The FastAPI lifespan closes its `Container`, which closes all six PostgreSQL-backed resources. Tests also track every connection opened through `psycopg.connect` and close them after each test, including connections from directly constructed repositories and partially initialized containers. Use `with TestClient(create_app(container)) as client:` when a test needs to verify shutdown behavior explicitly.
 
+## Source-grounded story benchmark
+
+The _La Parure_ fixture separates deterministic harness validation from opt-in real-provider quality evaluation. Run the fake-provider harness with `uv run --no-sync pytest tests/test_ingestion.py tests/test_la_parure_benchmark.py`. Human reference review and explicit budget approval are required before any live pilot; see [La Parure story benchmark](../benchmarks/la-parure.md).
+
 ## CI
 
 The GitHub Actions pipeline is the required gate before merging. It separates concerns:
