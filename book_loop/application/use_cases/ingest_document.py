@@ -9,6 +9,9 @@ from book_loop.domain.protocols import AssertionExtractor, KnowledgeRepository
 from book_loop.domain.temporal import AssertionTemporalContextStore, TemporalScope, TemporalScopeKind
 
 
+CURRENT_CHUNKER_VERSION = 2
+
+
 class IngestDocument:
     def __init__(
         self,
@@ -63,7 +66,10 @@ class IngestDocument:
         if existing is not None:
             return existing, [], True
 
-        source_metadata = metadata or {}
+        source_metadata = {
+            **(metadata or {}),
+            "chunker_version": str(CURRENT_CHUNKER_VERSION),
+        }
         source = SourceDocument(
             id=str(uuid5(NAMESPACE_URL, f"book-loop:source:{book_id}:{content_hash}")),
             book_id=book_id, name=name.strip(), source_type=source_type.strip(),
@@ -163,11 +169,15 @@ class IngestDocument:
         start = 0
         sequence = 0
         text = source.content
+        chunker_version = int(source.metadata.get("chunker_version", "1"))
         while start < len(text):
             end = min(start + self._chunk_size, len(text))
             if end < len(text):
-                boundary = max(text.rfind("\n", start, end), text.rfind(" ", start, end))
-                if boundary > start + self._chunk_size // 2:
+                minimum_boundary = start + self._chunk_size // 2
+                boundary = text.find("\n\n", minimum_boundary, end) if chunker_version >= 2 else -1
+                if boundary < 0:
+                    boundary = max(text.rfind("\n", start, end), text.rfind(" ", start, end))
+                if boundary > minimum_boundary or (chunker_version >= 2 and boundary == minimum_boundary):
                     end = boundary
             content = text[start:end].strip()
             if content:

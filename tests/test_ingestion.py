@@ -5,7 +5,7 @@ import hashlib
 import pytest
 
 from book_loop.application.use_cases.ingest_document import IngestDocument
-from book_loop.domain.models import DocumentChunk, ExtractedAssertion
+from book_loop.domain.models import DocumentChunk, ExtractedAssertion, SourceDocument
 from book_loop.infrastructure.llm.assertion_extractor import ExtractedAssertionDraft, ExtractedAssertions, LLMAssertionExtractor
 
 
@@ -23,6 +23,7 @@ class FakeRepository:
     def save_chunk(self, chunk): self.chunks.append(chunk)
     def save_assertion(self, assertion): self.assertions.append(assertion)
     def save_evidence(self, evidence): self.evidence.append(evidence)
+    def list_assertions(self, *, book_id: str): return self.assertions
 
 
 class FakeExtractor:
@@ -82,6 +83,58 @@ def test_invalid_extractor_offsets_are_rejected():
         IngestDocument(repository=FakeRepository(), extractor=extractor).execute(
             book_id="book-1", name="a.txt", source_type="text", content="short"
         )
+
+
+def _dialogue_content() -> tuple[str, str]:
+    exchange = "— Peux-tu me prêter cela ?\n\n— Mais oui, certainement."
+    content = f"{'A' * 30}\n\n{exchange}\n\n{'Z' * 30}"
+    return content, exchange
+
+
+def test_chunker_v2_preserves_dialogue_exchange() -> None:
+    content, exchange = _dialogue_content()
+
+    result = IngestDocument(
+        repository=FakeRepository(),
+        extractor=FakeExtractor(),
+        chunk_size=60,
+    ).execute(
+        book_id="book-1",
+        name="dialogue",
+        source_type="text",
+        content=content,
+        metadata={"chapter_number": "3"},
+    )
+
+    assert result.source_document.metadata == {
+        "chapter_number": "3",
+        "chunker_version": "2",
+    }
+    assert any(exchange in chunk.content for chunk in result.chunks)
+
+
+def test_existing_source_without_chunker_version_uses_legacy_boundaries() -> None:
+    content, exchange = _dialogue_content()
+    source = SourceDocument(
+        id="legacy-source",
+        book_id="book-1",
+        name="legacy",
+        source_type="text",
+        content=content,
+        content_hash="a" * 64,
+        metadata={},
+    )
+    repository = FakeRepository()
+    repository.sources.append(source)
+
+    result = IngestDocument(
+        repository=repository,
+        extractor=FakeExtractor(),
+        chunk_size=60,
+    ).process_by_hash(book_id="book-1", content_hash="a" * 64)
+
+    assert result.source_document.metadata == {}
+    assert all(exchange not in chunk.content for chunk in result.chunks)
 
 
 def test_llm_assertion_extractor_derives_provenance_from_source():

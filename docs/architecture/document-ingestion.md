@@ -26,6 +26,12 @@ Ingestion output is deliberately non-canonical. Assertions start with `proposed`
 - Contradictory assertions are stored independently; ingestion never resolves conflicts.
 - No ingestion operation promotes an assertion to Canon.
 
+## Chunk versioning
+
+New sources persist `chunker_version: "2"` in `SourceDocument.metadata`. Version 2 chooses the first double-newline boundary at or after the midpoint of the chunk window, then falls back to the legacy latest-newline-or-space boundary when no paragraph boundary is available.
+
+Sources without this metadata are legacy version 1. `process_by_hash` retains the legacy algorithm for them so persisted chunk IDs and existing assertion associations remain stable. Future incompatible algorithms require a new version; see [ADR-0010](./decisions/0010-versioned-document-chunking.md).
+
 ## Retrieval
 
 No vector index is required by ingestion. Relational persistence remains the source of truth; semantic retrieval can be added later as an optimization without changing the ingestion contract.

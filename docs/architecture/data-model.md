@@ -89,7 +89,7 @@ A consistency issue is a reportable finding, not canonical state. Detection may 
 
 ### SourceDocument
 
-A document or source from which knowledge can be derived. It retains stable identity and enough metadata to locate the relevant source/version.
+A document or source from which knowledge can be derived. It retains stable identity and enough metadata to locate the relevant source/version. New ingestion records `chunker_version` in metadata so later reprocessing uses the same chunk algorithm; missing metadata denotes legacy version 1 and must not be reinterpreted silently. See [ADR-0010](./decisions/0010-versioned-document-chunking.md).
 
 ### Assertion
 
