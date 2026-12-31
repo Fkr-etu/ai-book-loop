@@ -45,7 +45,7 @@ The recovery tests should use the real isolated workflow store configured by the
 
 The current workflow persists review data and workflow-run checkpoints as separate writes. A process crash between those writes can cause the Reviewer to be called again on resume. This is a known reliability gap and should be closed by an atomic transaction or a durable review lookup/idempotency constraint before stronger exactly-once expectations are made.
 
-Cross-process duplicate execution is also not fully prevented. Same-process execution is serialized by a per-run lock; distributed workers require a persistent lease/claim protocol.
+Duplicate execution is serialized by the configured `WorkflowRunStore` lock. PostgreSQL uses an advisory lock for the full run identity across processes; the in-memory store serializes isolated local callers. This coordinates execution but does not guarantee exactly-once external LLM invocation.
 
 ## CI
 
