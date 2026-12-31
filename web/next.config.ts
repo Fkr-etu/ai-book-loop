@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
-const apiUrl = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL;
+const realApiEnabled = process.env.NEXT_PUBLIC_USE_REAL_API !== "false";
+const apiUrl = realApiEnabled
+  ? process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL
+  : undefined;
 let apiOrigin = "";
 
 if (apiUrl) {
