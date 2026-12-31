@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from uuid import NAMESPACE_URL, uuid5
 
+from book_loop.application.use_cases.consistency_coverage import PairDisposition, classify_pair
 from book_loop.domain.models import (
     CanonicalFact,
     Diagnostic,
@@ -12,6 +13,7 @@ from book_loop.domain.models import (
     LinguisticCheckResult,
     LinguisticCheckStatus,
 )
+from book_loop.domain.predicate_semantics import PredicateSemanticsRegistry
 from book_loop.domain.protocols import AssertionExtractor, KnowledgeRepository
 
 
@@ -24,12 +26,14 @@ class CanonDiagnosticChecker:
         book_id: str,
         knowledge_repository: KnowledgeRepository,
         assertion_extractor: AssertionExtractor,
+        predicate_semantics: PredicateSemanticsRegistry | None = None,
     ) -> None:
         if not book_id.strip():
             raise ValueError("CanonDiagnosticChecker requires a book id")
         self.book_id = book_id
         self._knowledge = knowledge_repository
         self._extractor = assertion_extractor
+        self._predicate_semantics = predicate_semantics or PredicateSemanticsRegistry()
 
     def check(self, text: str, *, language: str = "fr") -> LinguisticCheckResult:
         if language.lower() not in {"fr", "fr-fr"}:
@@ -70,14 +74,17 @@ class CanonDiagnosticChecker:
             checker="canon",
         )
 
-    @staticmethod
-    def _diagnostics(extracted, facts: list[CanonicalFact]) -> list[Diagnostic]:
+    def _diagnostics(self, extracted, facts: list[CanonicalFact]) -> list[Diagnostic]:
         diagnostics: list[Diagnostic] = []
         for assertion in extracted:
             for fact in facts:
-                if not CanonDiagnosticChecker._same_subject_predicate(assertion, fact):
-                    continue
-                if assertion.object.strip().casefold() == fact.object.strip().casefold():
+                disposition = classify_pair(
+                    assertion,
+                    fact,
+                    temporal_context_store=None,
+                    predicate_semantics=self._predicate_semantics,
+                )
+                if disposition is not PairDisposition.CANDIDATE:
                     continue
                 diagnostics.append(
                     Diagnostic(
@@ -105,10 +112,3 @@ class CanonDiagnosticChecker:
                     )
                 )
         return diagnostics
-
-    @staticmethod
-    def _same_subject_predicate(assertion, fact: CanonicalFact) -> bool:
-        return (
-            assertion.subject.strip().casefold() == fact.subject.strip().casefold()
-            and assertion.predicate.strip().casefold() == fact.predicate.strip().casefold()
-        )

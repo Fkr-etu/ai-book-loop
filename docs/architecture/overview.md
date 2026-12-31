@@ -92,9 +92,9 @@ Generation / QA
 
 The current implementation has two complementary consistency surfaces:
 
-- `DetectConflicts` detects persisted assertion-vs-assertion contradictions;
-- `CanonDiagnosticChecker` compares newly supplied text with active Canon facts;
-- `UnifiedConsistencyEngine` composes consistency detectors and deduplicates their `ConsistencyIssue` results by stable ID.
+- `DetectConflicts` indexes candidates by normalized subject/predicate and detects persisted assertion-vs-assertion contradictions through shared pair classification;
+- `CanonDiagnosticChecker` compares newly supplied text with active Canon facts through the same predicate-semantics classification, without inventing temporal context;
+- `UnifiedConsistencyEngine` composes consistency detectors and deduplicates their `ConsistencyIssue` results by stable ID and unordered assertion pair.
 
 The engine currently executes detectors sequentially. Parallel execution is not assumed by the architecture and should only be introduced when expensive independent detectors justify it and their persistence/session boundaries are safe.
 
@@ -102,7 +102,7 @@ Detection does not decide which assertion is true. Explicit author/application r
 
 ### Workflow
 
-`ChapterWorkflow` coordinates one chapter generation run. It exposes a LangGraph-compatible `build()` graph for compatibility, but the production `run()` path uses durable persisted workflow state for restartability.
+`ChapterWorkflow` coordinates one chapter generation run. It exposes a LangGraph-compatible `build()` graph for compatibility, but the production `run()` path uses durable persisted workflow state for restartability. Both paths share the same business operations, and the configured run store serializes execution by run identity (PostgreSQL advisory lock in production).
 
 ```text
 START

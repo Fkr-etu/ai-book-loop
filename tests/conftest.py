@@ -1,9 +1,25 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
+from contextlib import ExitStack
+from typing import Any
 
 import psycopg
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def close_postgres_connections(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    connect = psycopg.connect
+    with ExitStack() as connections:
+        def tracked_connect(*args: Any, **kwargs: Any) -> Any:
+            connection = connect(*args, **kwargs)
+            connections.callback(connection.close)
+            return connection
+
+        monkeypatch.setattr(psycopg, "connect", tracked_connect)
+        yield
 
 
 @pytest.fixture(autouse=True)

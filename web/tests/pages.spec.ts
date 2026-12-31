@@ -56,10 +56,14 @@ test.describe("Book Loop - Complete Page Coverage Suite", () => {
   });
 
   test("SEO — private and authentication pages are noindex", async ({ page }) => {
-    for (const path of ["/login", "/register", "/setup", "/dashboard", "/studio", "/parametres"]) {
+    for (const path of ["/login", "/register", "/setup", "/dashboard", "/parametres/abonnement"]) {
       await page.goto(path);
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     }
+
+    await page.goto("/studio");
+    await expect(page).toHaveURL(/\/login\?next=%2Fstudio/);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
 
   test("SEO — discovery files are available", async ({ request }) => {

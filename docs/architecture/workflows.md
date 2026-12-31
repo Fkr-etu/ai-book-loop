@@ -21,7 +21,7 @@ The application owns state transitions and approval rules. The LLM proposes cont
 
 A generation run is scoped to one chapter. The workflow receives persisted book state and chapter number, builds bounded context, and coordinates Writer → validation → Reviewer → Retry/Correction → Summary.
 
-`ChapterWorkflow.run()` is the production execution path. It uses durable persisted workflow-run state. `build()` remains a LangGraph-compatible representation, but it is not the durable execution mechanism.
+`ChapterWorkflow.run()` is the production execution path. It uses durable persisted workflow-run state. `build()` remains a LangGraph-compatible representation, but it is not the durable execution mechanism. Both paths share the same draft generation, correction, review and summary-approval operations; only checkpoint orchestration differs.
 
 ```text
 persisted BookState
@@ -80,7 +80,7 @@ conflicts       diagnostics
         Canon
 ```
 
-`DetectConflicts` persists assertion-vs-assertion conflicts. `CanonDiagnosticChecker` reports contradictions between newly supplied text and active Canon facts. `UnifiedConsistencyEngine` composes detector implementations and deduplicates stable `ConsistencyIssue` results. Detectors currently execute sequentially.
+`DetectConflicts` persists assertion-vs-assertion conflicts after indexing candidates by normalized subject and predicate. `CanonDiagnosticChecker` reuses the same pair classification for new text and active Canon facts, without inventing a temporal scope for the new text. `UnifiedConsistencyEngine` composes detector implementations and deduplicates results by stable issue ID and unordered assertion pair. Detectors currently execute sequentially.
 
 No detector decides which conflicting assertion is true. Promotion to Canon requires an explicit review decision.
 
@@ -110,9 +110,9 @@ When review accepts a draft, `SummarizerAgent` produces the chapter summary and 
 
 ## Restart and idempotency
 
-`GenerateChapter` accepts an optional `idempotency_key`. Durable workflow state records the current step, attempt, draft, review, decision, summary and terminal status. Repeated calls with the same key do not intentionally replay a terminal run.
+`GenerateChapter` accepts an optional `idempotency_key`. Durable workflow state records the current step, attempt, reserved correction attempt, draft, review, decision, summary and terminal status. Repeated calls with the same key do not intentionally replay a terminal run, and a reserved correction version cannot be skipped after a restart.
 
-The current implementation serializes duplicate execution within a process. It does not yet provide a cross-process lease/claim protocol, so horizontally concurrent workers require stronger coordination.
+The configured `WorkflowRunStore` serializes duplicate execution for the full run identity. PostgreSQL uses an advisory lock held for the execution and released on completion, error or connection loss; the in-memory store provides the equivalent guarantee for isolated tests. This coordinates workers but does not make external LLM invocation exactly once.
 
 ## Author approval gates
 

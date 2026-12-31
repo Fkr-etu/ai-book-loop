@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from book_loop.application.use_cases import detect_conflicts as detect_conflicts_module
 from book_loop.application.use_cases.detect_conflicts import DetectConflicts
 from book_loop.domain.models import Assertion, AssertionStatus
 from book_loop.domain.temporal import TemporalScope, TemporalScopeKind
@@ -28,13 +29,13 @@ class TemporalStore:
         return self.scopes.get(assertion_id)
 
 
-def assertion(assertion_id: str, value: str, predicate: str = "porte") -> Assertion:
+def assertion(assertion_id: str, value: str, predicate: str = "porte", subject: str = "Elara") -> Assertion:
     return Assertion(
         id=assertion_id,
         source_document_id="source",
         chunk_id=f"chunk-{assertion_id}",
-        statement=f"Elara {predicate} {value}",
-        subject="Elara",
+        statement=f"{subject} {predicate} {value}",
+        subject=subject,
         predicate=predicate,
         object=value,
         confidence=1.0,
@@ -85,3 +86,25 @@ def test_multi_valued_predicate_does_not_conflict() -> None:
     repository = Repository([left, right])
 
     assert DetectConflicts(repository).execute(book_id="book") == []
+
+
+def test_detection_skips_pairs_without_a_shared_subject_and_predicate(monkeypatch) -> None:
+    assertions = [
+        assertion("a1", "Givre-Âme"),
+        assertion("a2", "Cuirasse de Givre"),
+        assertion("a3", "Givre-Âme", subject="Kael"),
+        assertion("a4", "Cuirasse de Givre", predicate="possede"),
+    ]
+    repository = Repository(assertions)
+    calls = []
+    original = detect_conflicts_module.classify_pair
+
+    def counting_classify(left, right, **kwargs):
+        calls.append((left.id, right.id))
+        return original(left, right, **kwargs)
+
+    monkeypatch.setattr(detect_conflicts_module, "classify_pair", counting_classify)
+
+    DetectConflicts(repository).execute(book_id="book")
+
+    assert calls == [("a1", "a2")]

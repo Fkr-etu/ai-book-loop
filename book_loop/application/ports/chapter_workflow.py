@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -28,6 +29,7 @@ class WorkflowRunStore(Protocol):
     def get(self, run_id: str) -> ChapterWorkflowRun: ...
     def latest(self, *, book_id: str, chapter_number: int) -> ChapterWorkflowRun | None: ...
     def save(self, run: ChapterWorkflowRun) -> None: ...
+    def lock(self, *, book_id: str, chapter_number: int, idempotency_key: str) -> AbstractContextManager[None]: ...
 
 
 class ChapterWorkflowPort(Protocol):

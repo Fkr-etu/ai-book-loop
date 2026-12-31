@@ -29,6 +29,7 @@ class ChapterWorkflowRun(BaseModel):
     status: WorkflowRunStatus = WorkflowRunStatus.RUNNING
     step: WorkflowStep = WorkflowStep.WRITE
     attempt: int = Field(default=0, ge=0)
+    pending_attempt: int | None = Field(default=None, ge=1)
     draft: str = ""
     review: SceneReview | None = None
     decision: str | None = None

@@ -100,3 +100,22 @@ def test_workflow_accepts_and_summarizes():
     assert len(repository.versions) == 1
     assert len(repository.reviews) == 1
     assert repository.get("b1").chapters[0].current_version == 1
+
+
+def test_langgraph_representation_uses_the_same_acceptance_flow():
+    book = BookState(
+        id="b1", title="Book", theme="Fantasy", author_idea="Idea",
+        outline=make_outline(), outline_approved=True,
+        chapters=[Chapter(id="c1", number=1, title="Beginning", objective="Start")],
+    )
+    repository = InMemoryRepository(book)
+    workflow = make_workflow(book, repository)
+
+    result = workflow.build().invoke({"book": book, "chapter_number": 1})
+
+    assert result["decision"] == "accept"
+    assert result["summary"] == "Canonical chapter summary."
+    assert result["attempt"] == 1
+    assert len(repository.versions) == 1
+    assert len(repository.reviews) == 1
+    assert repository.get("b1").chapters[0].current_version == 1

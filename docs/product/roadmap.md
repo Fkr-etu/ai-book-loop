@@ -19,7 +19,7 @@ The current product already includes:
 - durable chapter workflow execution state and recovery in production PostgreSQL;
 - PostgreSQL-backed asynchronous analysis jobs with a dedicated worker, leases and recovery;
 - idempotent chapter execution;
-- Gemini as the current LLM implementation behind a provider abstraction;
+- Gemini as the default LLM, with configured OpenAI-compatible Kimi, Minimax and DeepSeek targets behind the provider abstraction;
 - deterministic/fake-based backend tests;
 - frontend flows covering project setup, Studio, chapters, characters, lore and Canon/review workflows;
 - Critical Eye / Œil critique MVP for narrative sparring;
@@ -181,9 +181,9 @@ Only after repeated commercial evidence:
 
 ## LLM strategy
 
-The LLM layer is an enabling capability, not the product moat. **Gemini is the current implementation.** The provider abstraction should remain provider-independent, but additional providers should be added only when representative benchmarks demonstrate a meaningful quality, cost or latency advantage.
+The LLM layer is an enabling capability, not the product moat. **Gemini is the default implementation.** The provider abstraction remains provider-independent; the OpenAI-compatible router supports explicitly configured Kimi, Minimax and DeepSeek targets with task routes and fallbacks. Provider and routing changes should be justified by representative benchmarks demonstrating a meaningful quality, cost or latency advantage.
 
-Do not document OpenAI, Anthropic or Mistral as implemented providers unless the corresponding code exists.
+Do not document other providers as implemented unless the corresponding code and configuration exist.
 
 ## Deferred / explicitly deprioritized
 

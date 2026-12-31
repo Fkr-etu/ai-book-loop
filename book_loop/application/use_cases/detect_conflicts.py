@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import NAMESPACE_URL, uuid5
 
-from book_loop.application.use_cases.consistency_coverage import PairDisposition, classify_pair
+from book_loop.application.use_cases.consistency_coverage import PairDisposition, candidate_pair_indices, classify_pair
 from book_loop.domain.epistemic import AssertionEpistemicStore
 from book_loop.domain.models import Assertion, Conflict, ConflictStatus
 from book_loop.domain.predicate_semantics import PredicateSemanticsRegistry
@@ -37,25 +37,26 @@ class DetectConflicts:
             for conflict in self.repository.list_conflicts(book_id=book_id)
         }
         conflicts: list[Conflict] = []
-        for index, left in enumerate(assertions):
-            for right in assertions[index + 1 :]:
-                if not self._conflicts(left, right):
-                    continue
-                left_id, right_id = sorted((left.id, right.id))
-                key = (left_id, right_id)
-                prior = existing.get(key)
-                if prior is not None:
-                    if prior.status is ConflictStatus.OPEN:
-                        conflicts.append(prior)
-                    continue
-                conflict = Conflict(
-                    id=str(uuid5(NAMESPACE_URL, f"book:{book_id}:conflict:{left_id}:{right_id}")),
-                    book_id=book_id,
-                    left_assertion_id=left_id,
-                    right_assertion_id=right_id,
-                )
-                self.repository.save_conflict(conflict)
-                conflicts.append(conflict)
+        for left_index, right_index in candidate_pair_indices(assertions):
+            left = assertions[left_index]
+            right = assertions[right_index]
+            if not self._conflicts(left, right):
+                continue
+            left_id, right_id = sorted((left.id, right.id))
+            key = (left_id, right_id)
+            prior = existing.get(key)
+            if prior is not None:
+                if prior.status is ConflictStatus.OPEN:
+                    conflicts.append(prior)
+                continue
+            conflict = Conflict(
+                id=str(uuid5(NAMESPACE_URL, f"book:{book_id}:conflict:{left_id}:{right_id}")),
+                book_id=book_id,
+                left_assertion_id=left_id,
+                right_assertion_id=right_id,
+            )
+            self.repository.save_conflict(conflict)
+            conflicts.append(conflict)
         return conflicts
 
     def _conflicts(self, left: Assertion, right: Assertion) -> bool:

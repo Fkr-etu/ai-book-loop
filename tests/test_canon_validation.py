@@ -158,3 +158,27 @@ def test_book_id_is_required():
         assert "book id" in str(exc)
     else:
         raise AssertionError("Expected missing book id to fail")
+
+
+def test_multi_valued_predicate_is_not_a_canon_contradiction():
+    canonical = fact().model_copy(update={"predicate": "owns", "object": "Lentille"})
+    proposed = assertion().model_copy(update={"predicate": "owns", "object": "Analyseur"})
+
+    result = make_checker(facts=[canonical], assertions=[proposed]).check(
+        "Marie possède une Lentille et un Analyseur."
+    )
+
+    assert result.status == LinguisticCheckStatus.NO_ISSUES_FOUND
+    assert result.diagnostics == []
+
+
+def test_unknown_predicate_keeps_conservative_canon_validation():
+    canonical = fact().model_copy(update={"predicate": "eye_color", "object": "bleus"})
+    proposed = assertion().model_copy(update={"predicate": "eye_color", "object": "verts"})
+
+    result = make_checker(facts=[canonical], assertions=[proposed]).check(
+        "Marie a les yeux verts."
+    )
+
+    assert result.status == LinguisticCheckStatus.ISSUES_FOUND
+    assert len(result.diagnostics) == 1
