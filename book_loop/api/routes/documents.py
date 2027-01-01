@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 
 from book_loop.api.dependencies import get_container, get_owned_book
+from book_loop.api.job_serialization import serialize_analysis_job
 from book_loop.application.use_cases.start_document_ingestion import StartDocumentIngestion
 from book_loop.infrastructure.container import Container
 
@@ -35,7 +36,7 @@ def ingest_document(book_id: str, payload: IngestDocumentPayload, request: Reque
             content=payload.content,
             metadata=payload.metadata,
         )
-        return job.model_dump(mode="json")
+        return serialize_analysis_job(job)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -49,4 +50,4 @@ def get_ingestion_job(book_id: str, job_id: str, request: Request, container: Co
         raise HTTPException(status_code=404, detail="Import introuvable") from exc
     if job.book_id != book_id or job.analysis_type != "ingestion":
         raise HTTPException(status_code=404, detail="Import introuvable")
-    return job.model_dump(mode="json")
+    return serialize_analysis_job(job)

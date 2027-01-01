@@ -1,5 +1,5 @@
 import type { Assertion, BookState, CanonicalContextResponse, Character, IngestionResult, LoreItem, SceneReview, UserProfile } from "@/types";
-import type { BackendWorkflowRun } from "@/types/api";
+import type { BackendAnalysisJob, BackendWorkflowRun } from "@/types/api";
 import { USE_REAL_API } from "@/services/config";
 import { typedBookApi } from "@/services/bookApiAdapter";
 import { MockBookApi } from "@/services/mockBookApi";
@@ -25,6 +25,8 @@ export interface BookApi {
   updateLoreItem(id: string, loreId: string, updates: Partial<LoreItem>): Promise<BookState>;
   deleteLoreItem(id: string, loreId: string): Promise<BookState>;
   ingestDocument(id: string, name: string, content: string, sourceType?: string): Promise<IngestionResult>;
+  startDocumentIngestion(id: string, name: string, content: string, sourceType?: string): Promise<BackendAnalysisJob>;
+  getDocumentIngestionJob(id: string, jobId: string): Promise<BackendAnalysisJob>;
   listAssertions(id: string): Promise<Assertion[]>;
   reviewAssertion(id: string, assertionId: string, decision: "accept" | "reject" | "defer", rationale?: string): Promise<void>;
   registerUser(email: string, pass: string, name?: string): Promise<UserProfile>;

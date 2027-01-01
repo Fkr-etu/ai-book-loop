@@ -8,6 +8,7 @@ import { CanonChangeProposalPanel } from "@/components/CanonChangeProposalPanel"
 import { ConsistencyAnalysisPanel } from "@/components/ConsistencyAnalysisPanel";
 import { useProjectStore } from "@/lib/useProjectStore";
 import type { Assertion } from "@/types";
+import type { BackendAnalysisJob } from "@/types/api";
 
 const STATUS_LABELS: Record<Assertion["status"], string> = {
   proposed: "À vérifier",
@@ -26,6 +27,7 @@ export default function CanonPage() {
   const [sourceName, setSourceName] = useState("");
   const [sourceContent, setSourceContent] = useState("");
   const [ingesting, setIngesting] = useState(false);
+  const [ingestionJob, setIngestionJob] = useState<BackendAnalysisJob | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
   const loadAssertions = useCallback(async () => {
@@ -43,6 +45,23 @@ export default function CanonPage() {
 
   useEffect(() => { void loadAssertions(); }, [loadAssertions]);
 
+  useEffect(() => {
+    if (!ingestionJob || (ingestionJob.status !== "queued" && ingestionJob.status !== "running")) return;
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      try {
+        const next = await store.getDocumentIngestionJob(ingestionJob.job_id);
+        if (cancelled) return;
+        setIngestionJob(next);
+        if (next.status === "succeeded") { setIngestionJob(null); setIngesting(false); await loadAssertions(); }
+        else if (next.status === "failed" || next.status === "cancelled") { setIngestionJob(null); setIngesting(false); setPageError(next.error_message || "Le document n'a pas pu être analysé."); }
+      } catch (error) {
+        if (!cancelled) { console.error("Error tracking ingestion job:", error); setIngestionJob(null); setIngesting(false); setPageError("Le suivi de l'analyse a échoué."); }
+      }
+    }, 1500);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [ingestionJob, store.getDocumentIngestionJob, loadAssertions]);
+
   const handleDecision = async (decision: "accept" | "reject" | "defer") => {
     if (!selectedId) return;
     try { await store.reviewAssertion(selectedId, decision, rationale.trim()); setRationale(""); await loadAssertions(); }
@@ -52,9 +71,13 @@ export default function CanonPage() {
   const handleIngest = async (event: React.FormEvent) => {
     event.preventDefault(); if (!sourceName.trim() || !sourceContent.trim()) return;
     setIngesting(true); setPageError(null);
-    try { await store.ingestDocument(sourceName.trim(), sourceContent); setSourceName(""); setSourceContent(""); await loadAssertions(); }
-    catch (error) { console.error("Error analyzing reference source:", error); setPageError("Le document n'a pas pu être analysé."); }
-    finally { setIngesting(false); }
+    try {
+      const job = await store.startDocumentIngestion(sourceName.trim(), sourceContent.trim());
+      setSourceName(""); setSourceContent("");
+      if (job.status === "succeeded") { setIngesting(false); await loadAssertions(); }
+      else setIngestionJob(job);
+    }
+    catch (error) { console.error("Error analyzing reference source:", error); setPageError("Le document n'a pas pu être analysé."); setIngesting(false); }
   };
 
   const selected = assertions.find((item) => item.id === selectedId) ?? null;

@@ -100,10 +100,16 @@ test.describe("Book Loop — async consistency analysis", () => {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user: { id: "e2e-user", email: "e2e@example.com", name: "E2E", plan: "free" } }) });
     });
     await page.route(`${apiBasePath}/books/${bookId}`, async (route) => {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(book) });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...book, grill_personality: "editor" }) });
     });
     await page.route(`${apiBasePath}/books/${bookId}/assertions`, async (route) => {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ assertions: [] }) });
+    });
+    await page.route(`${apiBasePath}/books/${bookId}/canonical-facts`, async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ facts: [] }) });
+    });
+    await page.route(`${apiBasePath}/books/${bookId}/canon-change-proposals`, async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ proposals: [] }) });
     });
     await page.route(`${apiBasePath}/books/${bookId}/consistency/analyze`, async (route) => {
       expect(route.request().method()).toBe("POST");

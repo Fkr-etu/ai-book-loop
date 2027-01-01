@@ -1,5 +1,5 @@
 import type { Assertion, BookState, CanonicalContextResponse, Character, IngestionResult, LoreItem, SceneReview, UserProfile } from "@/types";
-import type { BackendWorkflowRun } from "@/types/api";
+import type { BackendAnalysisJob, BackendWorkflowRun } from "@/types/api";
 import type { BookApi } from "@/services/api";
 import { initialProjectData } from "@/lib/mockData";
 
@@ -56,6 +56,8 @@ export class MockBookApi implements BookApi {
   async updateLoreItem(_id: string, loreId: string, updates: Partial<LoreItem>): Promise<BookState> { const state = loadStorageProject(); state.loreItems = (state.loreItems || []).map((i) => i.id === loreId ? { ...i, ...updates } : i); saveStorageProject(state); return state; }
   async deleteLoreItem(_id: string, loreId: string): Promise<BookState> { const state = loadStorageProject(); state.loreItems = (state.loreItems || []).filter((i) => i.id !== loreId); saveStorageProject(state); return state; }
   async ingestDocument(id: string, name: string, content: string, sourceType = "manual"): Promise<IngestionResult> { const source_document = { id: `source-${Date.now()}`, book_id: id, name, source_type: sourceType, content, content_hash: `mock-${content.length}`, version: 1 }; const assertion: Assertion = { id: `assertion-${Date.now()}`, source_document_id: source_document.id, chunk_id: `chunk-${Date.now()}`, statement: content, subject: "Valerius", predicate: "a découvert", object: "la seconde relique à Aethelgard", confidence: 1, status: "proposed" }; saveAssertions([assertion, ...loadAssertions()]); return { source_document, assertions: [assertion] }; }
+  async startDocumentIngestion(id: string, name: string, content: string, sourceType = "manual"): Promise<BackendAnalysisJob> { await this.ingestDocument(id, name, content, sourceType); const now = new Date().toISOString(); return { job_id: `ingestion-${Date.now()}`, book_id: id, analysis_type: "ingestion", status: "succeeded", progress: 100, current_step: null, attempt: 1, created_at: now, started_at: now, completed_at: now, failed_at: null, error_code: null, error_message: null, result: null }; }
+  async getDocumentIngestionJob(id: string, jobId: string): Promise<BackendAnalysisJob> { const now = new Date().toISOString(); return { job_id: jobId, book_id: id, analysis_type: "ingestion", status: "succeeded", progress: 100, current_step: null, attempt: 1, created_at: now, started_at: now, completed_at: now, failed_at: null, error_code: null, error_message: null, result: null }; }
   async listAssertions(): Promise<Assertion[]> { return loadAssertions(); }
   async reviewAssertion(_id: string, assertionId: string, decision: "accept" | "reject" | "defer"): Promise<void> { const status = decision === "accept" ? "accepted" : decision === "reject" ? "rejected" : "deferred"; saveAssertions(loadAssertions().map((a) => a.id === assertionId ? { ...a, status } : a)); }
   async registerUser(email: string, _pass: string, name = ""): Promise<UserProfile> { return { id: "mock-user", email, name, plan: "free" }; }

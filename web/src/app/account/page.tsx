@@ -21,20 +21,24 @@ export default function AccountPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([realApiClient.getCurrentUser(), realApiClient.getBillingState()])
-      .then(([currentUser, state]) => {
+    const load = async () => {
+      try {
+        const currentUser = await realApiClient.getCurrentUser();
         if (!currentUser) {
-          window.location.assign("/login");
+          window.location.assign(`/login?next=${encodeURIComponent("/account")}`);
           return;
         }
+        const state = await realApiClient.getBillingState();
         setUser(currentUser);
         setBilling(state);
-      })
-      .catch((err: unknown) => {
+      } catch (err) {
         console.error("Unable to load account", err);
         setError("Impossible de charger votre abonnement.");
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        setLoading(false);
+      }
+    };
+    void load();
   }, []);
 
   const handlePortal = async () => {
