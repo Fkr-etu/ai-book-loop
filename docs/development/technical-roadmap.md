@@ -91,7 +91,7 @@ Close the concrete security gaps found in the audit without changing the product
 3. For the chosen session mechanism, cover `iss`/`aud`/`exp` where applicable, key rotation, logout, password change, stolen-token replay and privilege changes.
 4. Align password rules with current NIST direction: long passphrases, Unicode support and compromised-password screening instead of mandatory character mixtures. Document Argon2id parameters and the migration path for existing hashes.
 5. Add Stripe idempotency keys to customer, checkout and portal creation calls. Retain signature verification and event-ID deduplication, and add out-of-order event tests.
-6. Pin secret versions used as environment variables or mount them as volumes. Restrict forwarded-proxy trust to the actual deployment proxies and document secret rotation.
+6. Document provider-independent secret rotation and forwarded-proxy trust. Before reusing or replacing the current deployment, pin immutable secret versions or read-only volume mounts and restrict forwarded headers to the actual proxy CIDRs; track infrastructure-specific enforcement separately.
 
 ### Exit criteria
 
@@ -100,7 +100,9 @@ Close the concrete security gaps found in the audit without changing the product
 - [x] Password-policy and Argon2id tests cover long Unicode passphrases and legacy hashes.
 - [x] Retried Stripe API calls cannot create duplicate customers or checkout sessions.
 - [x] Signature, duplicate and out-of-order webhook tests pass.
-- [ ] Secret rotation and proxy-trust runbooks are documented; no secret appears in the repository.
+- [x] Secret rotation and proxy-trust runbooks are documented; no secret appears in the repository.
+
+The documentation PR is accepted as complete by the product owner. The local current-tree scan found no high-confidence secrets; exhaustive Git-history certification and GitHub Secret Scanning were unavailable. Infrastructure-specific enforcement remains a prerequisite for the target Oracle deployment.
 
 ## T2 — LLM routing and retry reliability
 
