@@ -3,48 +3,73 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 import hashlib
-import re
 import secrets
+import unicodedata
 from uuid import uuid4
 
 import argon2
+from argon2.low_level import Type
 
-from book_loop.application.ports.auth import AuthRepository, AuthSession, AuthToken
+from book_loop.application.ports.auth import AuthRepository, AuthSession, AuthToken, PasswordVerification
 from book_loop.domain.models import User, UserPublic
+from book_loop.infrastructure.compromised_passwords import is_compromised_password
 
-_ph = argon2.PasswordHasher()
-COOKIE_NAME = "session_token"
-PASSWORD_MIN_LENGTH = 12
-PASSWORD_POLICY_MESSAGE = (
-    "Le mot de passe doit contenir au moins 12 caractères, "
-    "une majuscule, une minuscule, un chiffre et un caractère spécial."
+ARGON2_TIME_COST = 3
+ARGON2_MEMORY_COST = 65536
+ARGON2_PARALLELISM = 4
+ARGON2_HASH_LEN = 32
+ARGON2_SALT_LEN = 16
+
+_ph = argon2.PasswordHasher(
+    time_cost=ARGON2_TIME_COST,
+    memory_cost=ARGON2_MEMORY_COST,
+    parallelism=ARGON2_PARALLELISM,
+    hash_len=ARGON2_HASH_LEN,
+    salt_len=ARGON2_SALT_LEN,
+    type=Type.ID,
 )
+COOKIE_NAME = "session_token"
+PASSWORD_MIN_LENGTH = 15
+PASSWORD_MAX_LENGTH = 128
+PASSWORD_POLICY_MESSAGE = "Le mot de passe doit contenir entre 15 et 128 caractères."
+COMPROMISED_PASSWORD_MESSAGE = "Ce mot de passe est trop courant, répétitif ou compromis. Choisissez une phrase secrète unique."
 DUMMY_PASSWORD_HASH = _ph.hash("dummy-password-for-timing-only")
 
 
+def _normalize_password(password: str) -> str:
+    return unicodedata.normalize("NFC", password)
+
+
 def validate_password(password: str) -> str:
-    if len(password) < PASSWORD_MIN_LENGTH:
+    normalized = _normalize_password(password)
+    if len(normalized) < PASSWORD_MIN_LENGTH or len(normalized) > PASSWORD_MAX_LENGTH:
         raise ValueError(PASSWORD_POLICY_MESSAGE)
-    if not re.search(r"[A-Z]", password):
-        raise ValueError(PASSWORD_POLICY_MESSAGE)
-    if not re.search(r"[a-z]", password):
-        raise ValueError(PASSWORD_POLICY_MESSAGE)
-    if not re.search(r"\d", password):
-        raise ValueError(PASSWORD_POLICY_MESSAGE)
-    if not re.search(r"[^A-Za-z0-9]", password):
-        raise ValueError(PASSWORD_POLICY_MESSAGE)
-    return password
+    if is_compromised_password(normalized):
+        raise ValueError(COMPROMISED_PASSWORD_MESSAGE)
+    return normalized
 
 
 def hash_password(password: str) -> str:
-    return _ph.hash(password)
+    return _ph.hash(_normalize_password(password))
+
+
+def verify_password_for_login(password: str, hashed_password: str) -> PasswordVerification:
+    normalized = _normalize_password(password)
+    candidates = dict.fromkeys((password, normalized, unicodedata.normalize("NFD", password)))
+    for candidate in candidates:
+        try:
+            _ph.verify(hashed_password, candidate)
+        except (argon2.exceptions.VerifyMismatchError, argon2.exceptions.InvalidHashError):
+            continue
+        return PasswordVerification(
+            valid=True,
+            needs_rehash=candidate != normalized or _ph.check_needs_rehash(hashed_password),
+        )
+    return PasswordVerification(valid=False)
 
 
 def verify_password(password: str, hashed_password: str) -> bool:
-    try:
-        return _ph.verify(hashed_password, password)
-    except (argon2.exceptions.VerifyMismatchError, argon2.exceptions.InvalidHashError):
-        return False
+    return verify_password_for_login(password, hashed_password).valid
 
 
 class Argon2PasswordHasher:
@@ -56,6 +81,9 @@ class Argon2PasswordHasher:
 
     def verify(self, password: str, password_hash: str) -> bool:
         return verify_password(password, password_hash)
+
+    def verify_for_login(self, password: str, password_hash: str) -> PasswordVerification:
+        return verify_password_for_login(password, password_hash)
 
 
 def _utc_now() -> datetime:

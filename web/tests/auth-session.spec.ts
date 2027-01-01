@@ -121,6 +121,32 @@ test.describe("Book Loop — authentication journey", () => {
     }
   });
 
+  test("rejects compromised passwords and accepts a long Unicode passphrase", async ({ page }) => {
+    const unicodeEmail = `auth-unicode-e2e-${Date.now()}@bookloop-e2e.com`;
+    const unicodePassword = "Lune-passe\u0301phrase-Ω-🙂-unique";
+    await page.goto("/register");
+    await refuseCookieBanner(page);
+
+    await page.getByLabel("Nom ou pseudonyme").fill("Unicode E2E Author");
+    await page.getByLabel("Adresse e-mail").fill(`auth-compromised-e2e-${Date.now()}@bookloop-e2e.com`);
+    await page.getByLabel("Mot de passe", { exact: true }).fill("Password123456!");
+    await page.getByRole("button", { name: "Créer mon compte" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "courant, répétitif ou compromis" })).toBeVisible();
+    await expect(page).toHaveURL(/\/register$/);
+
+    await page.getByLabel("Adresse e-mail").fill(unicodeEmail);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(unicodePassword);
+    await page.getByRole("button", { name: "Créer mon compte" }).click();
+    await expect(page).toHaveURL(/\/setup$/);
+
+    expect((await page.request.post("/api/auth/logout")).status()).toBe(200);
+    await page.goto("/login");
+    await page.getByLabel("Adresse e-mail").fill(unicodeEmail);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(unicodePassword);
+    await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+    await expect(page).toHaveURL(/\/studio$/);
+  });
+
   test("exposes working legal destinations from registration", async ({ page }) => {
     await page.goto("/register");
     await refuseCookieBanner(page);

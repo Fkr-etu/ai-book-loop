@@ -86,13 +86,13 @@ def test_wrong_current_password_preserves_hash_and_session() -> None:
     assert container.repository.get_user_by_id(user["id"]).password_hash == before
 
 
-def test_weak_new_password_preserves_hash_and_session() -> None:
+def test_compromised_new_password_preserves_hash_and_session() -> None:
     container = _container()
     client = TestClient(create_app(container))
-    user, _ = _register(client, "password-change-weak-new@example.com")
+    user, _ = _register(client, "password-change-compromised-new@example.com")
     before = container.repository.get_user_by_id(user["id"]).password_hash
 
-    response = _change(client, OLD_PASSWORD, "alllowercase123!")
+    response = _change(client, OLD_PASSWORD, "Password123456!")
     assert response.status_code == 422
     assert client.get("/api/auth/me").status_code == 200
     assert container.repository.get_user_by_id(user["id"]).password_hash == before

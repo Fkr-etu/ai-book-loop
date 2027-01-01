@@ -31,9 +31,11 @@ class LoginUser:
 
         user = self.repository.get_user_by_email(email)
         password_hash = user.password_hash if user else self.dummy_password_hash
-        valid = self.password_hasher.verify(password, password_hash)
-        if user is None or not valid:
+        verification = self.password_hasher.verify_for_login(password, password_hash)
+        if user is None or not verification.valid:
             raise PermissionError("Invalid credentials")
+        if verification.needs_rehash:
+            self.repository.update_password(user.id, self.password_hasher.hash(password))
 
         for reservation in reservations:
             self.rate_limiter.release(reservation.event_id)
