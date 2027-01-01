@@ -147,6 +147,7 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 - `docs/architecture/overview.md` — architecture responsibilities and runtime boundaries.
 - `docs/architecture/principles.md` — invariants that must survive refactors.
 - `docs/architecture/data-model.md` — persisted model and relationships.
+- `docs/development/technical-roadmap.md` — prioritized engineering execution plan and exit criteria.
 - `docs/glossary.md` — project vocabulary.
 
 ### Workflow
@@ -165,7 +166,13 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 - `docs/architecture/document-ingestion.md`
 - `docs/architecture/decisions/001-canonical-knowledge-engine.md`
 - `docs/architecture/decisions/0010-versioned-document-chunking.md`
+- `docs/architecture/decisions/0012-narrative-entity-identity.md`
 - `docs/benchmarks/la-parure.md`
+
+### Data and infrastructure
+
+- `docs/architecture/decisions/0011-postgresql-connection-ownership.md`
+- `docs/adr/0009-postgresql-analysis-job-queue.md`
 
 ### Frontend
 

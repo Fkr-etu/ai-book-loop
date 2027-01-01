@@ -27,7 +27,7 @@ This inventory classifies repository documentation against implemented code, tes
 - `docs/architecture/document-ingestion.md` — ingestion design.
 - `docs/architecture/critical-eye.md` — Critical Eye / Œil critique boundaries.
 - `docs/architecture/deployment-guide.md` and `docs/architecture/gcp-architecture.md` — deployment/runtime reference.
-- `docs/development/*` — setup, testing, configuration, migrations, contributing and AI-agent workflow.
+- `docs/development/*` — setup, testing, technical roadmap, configuration, migrations, contributing and AI-agent workflow.
 - `docs/security/authentication.md` — security reference; update when security behavior changes.
 - `docs/architecture/decisions/*` — historical ADRs; preserve history and supersede decisions explicitly.
 
