@@ -6,6 +6,12 @@ from urllib import error, request
 
 from pydantic import BaseModel
 
+from book_loop.domain.llm_errors import (
+    LLMFailureCategory,
+    LLMProviderError,
+    LLMSchemaError,
+    llm_failure_category_for_http_status,
+)
 from book_loop.domain.protocols import LLMProvider
 
 StructuredModel = TypeVar("StructuredModel", bound=BaseModel)
@@ -43,9 +49,26 @@ class OpenAICompatibleProvider(LLMProvider):
                 data = json.loads(response.read().decode("utf-8"))
         except error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"OpenAI-compatible provider returned HTTP {exc.code}: {detail}") from exc
-        except error.URLError as exc:
-            raise RuntimeError("OpenAI-compatible provider request failed") from exc
+            raise LLMProviderError(
+                f"OpenAI-compatible provider returned HTTP {exc.code}: {detail}",
+                category=llm_failure_category_for_http_status(exc.code),
+            ) from exc
+        except (error.URLError, TimeoutError, ConnectionError) as exc:
+            raise LLMProviderError(
+                "OpenAI-compatible provider request failed",
+                category=LLMFailureCategory.TRANSPORT,
+            ) from exc
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise LLMSchemaError(
+                "OpenAI-compatible provider returned invalid JSON",
+                category=LLMFailureCategory.SCHEMA,
+            ) from exc
+
+        if not isinstance(data, dict):
+            raise LLMSchemaError(
+                "OpenAI-compatible provider returned an invalid response",
+                category=LLMFailureCategory.SCHEMA,
+            )
 
         usage = data.get("usage")
         if isinstance(usage, dict):
@@ -62,11 +85,17 @@ class OpenAICompatibleProvider(LLMProvider):
         try:
             content = data["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise RuntimeError("OpenAI-compatible provider returned an invalid response") from exc
+            raise LLMSchemaError(
+                "OpenAI-compatible provider returned an invalid response",
+                category=LLMFailureCategory.SCHEMA,
+            ) from exc
         if isinstance(content, list):
             content = "".join(item.get("text", "") for item in content if isinstance(item, dict))
         if not isinstance(content, str) or not content.strip():
-            raise RuntimeError("OpenAI-compatible provider returned an empty response")
+            raise LLMProviderError(
+                "OpenAI-compatible provider returned an empty response",
+                category=LLMFailureCategory.CONTENT,
+            )
         return content.strip()
 
     def generate(self, *, system_prompt: str, user_prompt: str, task: str = "default") -> str:
@@ -111,6 +140,7 @@ class OpenAICompatibleProvider(LLMProvider):
         try:
             return schema.model_validate_json(text)
         except ValueError as exc:
-            raise ValueError(
-                f"OpenAI-compatible provider returned structured output that does not match {schema.__name__}"
+            raise LLMSchemaError(
+                f"OpenAI-compatible provider returned structured output that does not match {schema.__name__}",
+                category=LLMFailureCategory.SCHEMA,
             ) from exc

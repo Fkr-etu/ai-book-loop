@@ -40,9 +40,13 @@ Supported infrastructure adapters in this first version:
 
 The compatible adapter deliberately avoids vendor SDK dependencies. Provider-specific reasoning controls should be added to dedicated adapters rather than leaking into the application port.
 
-## Fallback
+## Failure classification and fallback
 
-Non-main routes may fall back to `main` when the selected provider raises an exception. This is a resilience mechanism, not a quality arbitration system. Later iterations should distinguish retryable transport/rate-limit failures from invalid model output before enabling more aggressive fallback policies.
+Provider adapters translate failures into `LLMProviderError` with a shared category. `transport` (including timeouts and HTTP 408), `rate_limit` (HTTP 429) and `server` (HTTP 5xx) are retryable; `schema`, `content` and `business` failures are not. Unclassified exceptions also remain non-retryable. Schema failures use `LLMSchemaError`, which also preserves the existing `ValueError` contract for agents that normalize invalid structured output.
+
+A non-main route may make at most one call to its configured fallback, currently `main`, only when the selected provider raises a retryable `LLMProviderError`. Schema, content, business and unknown errors propagate without calling the fallback. A fallback failure propagates directly rather than starting another fallback chain.
+
+This classification controls fallback eligibility only. Automatic retry counts, bounded backoff, jitter, cooldown and idempotency keys are separate later hardening steps; enabling the router does not yet mean that a timeout or 429 is automatically retried in place.
 
 ## Configuration
 

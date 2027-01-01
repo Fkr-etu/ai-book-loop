@@ -1,10 +1,18 @@
 from __future__ import annotations
 
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from google import genai
+from google.genai import errors as genai_errors
+import httpx
 from pydantic import BaseModel
 
+from book_loop.domain.llm_errors import (
+    LLMFailureCategory,
+    LLMProviderError,
+    LLMSchemaError,
+    llm_failure_category_for_http_status,
+)
 from book_loop.domain.protocols import LLMProvider
 
 StructuredModel = TypeVar("StructuredModel", bound=BaseModel)
@@ -34,9 +42,30 @@ class GeminiProvider(LLMProvider):
         else:
             self.last_usage = None
 
+    def _create_interaction(self, **kwargs: Any) -> Any:
+        try:
+            return self.client.interactions.create(**kwargs)
+        except genai_errors.APIError as exc:
+            status_code = int(exc.code or 0)
+            raise LLMProviderError(
+                f"Gemini provider returned HTTP {status_code}",
+                category=llm_failure_category_for_http_status(status_code),
+            ) from exc
+        except httpx.HTTPStatusError as exc:
+            status_code = exc.response.status_code
+            raise LLMProviderError(
+                f"Gemini provider returned HTTP {status_code}",
+                category=llm_failure_category_for_http_status(status_code),
+            ) from exc
+        except (httpx.TransportError, TimeoutError, ConnectionError) as exc:
+            raise LLMProviderError(
+                "Gemini provider request failed",
+                category=LLMFailureCategory.TRANSPORT,
+            ) from exc
+
     def generate(self, *, system_prompt: str, user_prompt: str, task: str = "default") -> str:
         del task
-        interaction = self.client.interactions.create(
+        interaction = self._create_interaction(
             model=self.model,
             input=user_prompt,
             system_instruction=system_prompt,
@@ -44,7 +73,10 @@ class GeminiProvider(LLMProvider):
         self._capture_usage(interaction)
         text = interaction.output_text
         if not text or not text.strip():
-            raise RuntimeError("Gemini returned an empty response")
+            raise LLMProviderError(
+                "Gemini returned an empty response",
+                category=LLMFailureCategory.CONTENT,
+            )
         return text.strip()
 
     def generate_structured(
@@ -63,7 +95,7 @@ class GeminiProvider(LLMProvider):
         if max_output_tokens is not None:
             generation_config["max_output_tokens"] = max_output_tokens
 
-        interaction = self.client.interactions.create(
+        interaction = self._create_interaction(
             model=self.model,
             input=user_prompt,
             system_instruction=system_prompt,
@@ -77,10 +109,14 @@ class GeminiProvider(LLMProvider):
         self._capture_usage(interaction)
         text = interaction.output_text
         if not text or not text.strip():
-            raise RuntimeError("Gemini returned an empty structured response")
+            raise LLMProviderError(
+                "Gemini returned an empty structured response",
+                category=LLMFailureCategory.CONTENT,
+            )
         try:
             return schema.model_validate_json(text)
         except ValueError as exc:
-            raise ValueError(
-                f"Gemini returned structured output that does not match {schema.__name__}"
+            raise LLMSchemaError(
+                f"Gemini returned structured output that does not match {schema.__name__}",
+                category=LLMFailureCategory.SCHEMA,
             ) from exc

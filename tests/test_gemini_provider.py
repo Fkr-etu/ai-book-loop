@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from google.genai import errors as genai_errors
+import httpx
 import pytest
 from pydantic import BaseModel
 
+from book_loop.domain.llm_errors import LLMFailureCategory, LLMProviderError
 from book_loop.infrastructure.llm import gemini
 
 
@@ -87,12 +90,16 @@ def test_gemini_provider_rejects_schema_mismatch(monkeypatch):
     monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
 
     provider = gemini.GeminiProvider(api_key="key", model="gemini-3.6-flash")
-    with pytest.raises(ValueError, match="does not match ReviewPayload"):
+    with pytest.raises(LLMProviderError, match="does not match ReviewPayload") as caught:
         provider.generate_structured(
             system_prompt="Review.",
             user_prompt="Draft.",
             schema=ReviewPayload,
         )
+
+    assert caught.value.category is LLMFailureCategory.SCHEMA
+    assert caught.value.retryable is False
+    assert isinstance(caught.value, ValueError)
 
 
 def test_gemini_provider_rejects_missing_configuration():
@@ -111,5 +118,49 @@ def test_gemini_provider_rejects_empty_response(monkeypatch):
     monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
 
     provider = gemini.GeminiProvider(api_key="key", model="test-model")
-    with pytest.raises(RuntimeError, match="empty response"):
+    with pytest.raises(LLMProviderError, match="empty response") as caught:
         provider.generate(system_prompt="system", user_prompt="user")
+
+    assert caught.value.category is LLMFailureCategory.CONTENT
+    assert caught.value.retryable is False
+
+
+@pytest.mark.parametrize(
+    ("status_code", "category"),
+    [
+        (429, LLMFailureCategory.RATE_LIMIT),
+        (503, LLMFailureCategory.SERVER),
+        (400, LLMFailureCategory.BUSINESS),
+    ],
+)
+def test_gemini_provider_classifies_api_errors(monkeypatch, status_code: int, category: LLMFailureCategory):
+    client = FakeClient("key")
+
+    def create(**kwargs):
+        raise genai_errors.APIError(status_code, {"error": {"message": "provider failure"}})
+
+    client.interactions.create = create
+    monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
+    provider = gemini.GeminiProvider(api_key="key", model="test-model")
+
+    with pytest.raises(LLMProviderError) as caught:
+        provider.generate(system_prompt="system", user_prompt="user")
+
+    assert caught.value.category is category
+
+
+def test_gemini_provider_classifies_transport_timeouts(monkeypatch):
+    client = FakeClient("key")
+
+    def create(**kwargs):
+        raise httpx.ReadTimeout("timeout")
+
+    client.interactions.create = create
+    monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
+    provider = gemini.GeminiProvider(api_key="key", model="test-model")
+
+    with pytest.raises(LLMProviderError) as caught:
+        provider.generate(system_prompt="system", user_prompt="user")
+
+    assert caught.value.category is LLMFailureCategory.TRANSPORT
+    assert caught.value.retryable is True
