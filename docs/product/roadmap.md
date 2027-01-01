@@ -6,7 +6,7 @@ This roadmap treats **narrative consistency** as the product direction and the *
 
 Build an AI workflow that repeatedly **review → propose → validate → approve → update Canon**, so creators can use AI without losing control of an evolving narrative universe.
 
-## Current implementation status — September 2026
+## Current implementation status — January 2027
 
 The current product already includes:
 
@@ -23,9 +23,15 @@ The current product already includes:
 - deterministic/fake-based backend tests;
 - frontend flows covering project setup, Studio, chapters, characters, lore and Canon/review workflows;
 - Critical Eye / Œil critique MVP for narrative sparring;
-- Stripe billing and capacity controls.
+- Stripe billing and capacity controls;
+- versioned document chunking with legacy reprocessing compatibility;
+- FastAPI connection-lifecycle management and a source-grounded _La Parure_ fake-provider harness.
 
 Technical capability is not product validation. The immediate product priority is evidence from real creators.
+
+## Technical execution roadmap
+
+Reliability, security and evaluation work is sequenced in the [Technical Roadmap](../development/technical-roadmap.md). P0 engineering protects trust and margins in parallel, but does not replace repeated validation with real creators.
 
 ## Phase 0 — Prove the Book wedge
 

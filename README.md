@@ -124,6 +124,7 @@ Start with [`AGENTS.md`](AGENTS.md).
 
 - [`docs/architecture/system-map.md`](docs/architecture/system-map.md) — **canonical navigation map**: where capabilities live, which implementation owns each responsibility, current consistency architecture, source-of-truth hierarchy, and anti-duplication rules
 - [`docs/development/ai-agent-workflow.md`](docs/development/ai-agent-workflow.md) — step-by-step reconnaissance and implementation protocol for AI coding agents
+- [`docs/development/technical-roadmap.md`](docs/development/technical-roadmap.md) — prioritized engineering work, implementation steps and exit criteria
 
 ### Product
 
