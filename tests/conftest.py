@@ -8,6 +8,8 @@ from typing import Any
 import psycopg
 import pytest
 
+from book_loop.infrastructure.database.postgres import close_owned_pools
+
 
 @pytest.fixture(autouse=True)
 def close_postgres_connections(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
@@ -20,6 +22,13 @@ def close_postgres_connections(monkeypatch: pytest.MonkeyPatch) -> Iterator[None
 
         monkeypatch.setattr(psycopg, "connect", tracked_connect)
         yield
+
+
+@pytest.fixture(autouse=True)
+def close_postgres_pools() -> Iterator[None]:
+    """Close pools created from DATABASE_URL so test connections cannot leak."""
+    yield
+    close_owned_pools()
 
 
 @pytest.fixture(autouse=True)

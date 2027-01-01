@@ -4,18 +4,17 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Iterator
 
-import psycopg
-from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from book_loop.application.ports.auth import RateLimitReservation
+from book_loop.infrastructure.database.postgres import _PostgresConnectionAdapter
 
 
 class AuthRateLimiter:
     """PostgreSQL-backed sliding-window limiter shared by all Cloud Run instances."""
 
-    def __init__(self, database_url: str) -> None:
-        url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
-        self._connection = psycopg.connect(url, row_factory=dict_row, autocommit=True)
+    def __init__(self, database_url: str | ConnectionPool, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> None:
+        self._connection = _PostgresConnectionAdapter(database_url, min_size=min_size, max_size=max_size, timeout=timeout)
         self._connection.execute(
             """
             CREATE TABLE IF NOT EXISTS auth_rate_limit_events (
@@ -30,14 +29,8 @@ class AuthRateLimiter:
 
     @contextmanager
     def _transaction(self) -> Iterator[None]:
-        self._connection.execute("BEGIN")
-        try:
+        with self._connection.transaction():
             yield
-        except Exception:
-            self._connection.rollback()
-            raise
-        else:
-            self._connection.commit()
 
     def consume(self, key: str, *, limit: int, window_seconds: int) -> RateLimitReservation:
         now = datetime.now(timezone.utc)

@@ -32,16 +32,16 @@ def test_observability_event_is_persisted_and_logged(caplog) -> None:
     ).fetchone()
 
     assert row is not None
-    assert tuple(row) == (
-        "ChapterReviewed",
-        "run-1",
-        "book-1",
-        3,
-        2,
-        125,
-        "completed",
-        json.dumps({"issue_count": 1, "review_score": 8}, sort_keys=True),
-    )
+    assert dict(row) == {
+        "event_type": "ChapterReviewed",
+        "workflow_run_id": "run-1",
+        "book_id": "book-1",
+        "chapter_number": 3,
+        "attempt": 2,
+        "duration_ms": 125,
+        "status": "completed",
+        "metadata": json.dumps({"issue_count": 1, "review_score": 8}, sort_keys=True),
+    }
     assert "workflow_event" in caplog.text
     assert "ChapterReviewed" in caplog.text
     store.close()
@@ -52,5 +52,5 @@ def test_observability_store_creates_schema_on_startup() -> None:
     tables = store._connection.execute(
         "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = 'public' AND tablename = 'observability_events'"
     ).fetchall()
-    assert [row[0] for row in tables] == ["observability_events"]
+    assert [row["tablename"] for row in tables] == ["observability_events"]
     store.close()

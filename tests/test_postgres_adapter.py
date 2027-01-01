@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from book_loop.infrastructure.database.postgres import PostgresWorkflowRunStore, _normalize_postgres_url
 
 
@@ -23,9 +25,29 @@ def test_workflow_lock_is_released_after_an_error() -> None:
             self.calls.append((sql, params))
             return Result()
 
+        def commit(self):
+            pass
+
+    class PoolConnection:
+        def __init__(self, connection):
+            self._connection = connection
+
+        def __enter__(self):
+            return self._connection
+
+        def __exit__(self, *args):
+            return False
+
+    class Pool:
+        def __init__(self, connection):
+            self._connection = connection
+
+        def connection(self):
+            return PoolConnection(self._connection)
+
     store = object.__new__(PostgresWorkflowRunStore)
     connection = Connection()
-    store._connection = connection
+    store._connection = SimpleNamespace(pool=Pool(connection))
 
     try:
         with store.lock(book_id="book", chapter_number=2, idempotency_key="request"):

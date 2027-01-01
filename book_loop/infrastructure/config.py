@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     database_url: str = "postgresql://book_loop:book_loop@localhost:5432/book_loop"
+    database_pool_min_size: int = 1
+    database_pool_max_size: int = 10
+    database_pool_timeout_seconds: float = 30.0
     max_retries: int = 3
     review_threshold: int = 7
     linguistic_checker: str = "disabled"

@@ -35,7 +35,7 @@ def _create_user(repository: PostgresBookRepository, plan: SubscriptionPlan = Su
 
 
 def _cleanup(repository: PostgresBookRepository) -> None:
-    connection = repository._connection._connection
+    connection = repository._connection
     connection.execute("DELETE FROM workflow_usage WHERE user_id = %s", (OWNER_ID,))
     connection.execute("DELETE FROM books WHERE data::jsonb ->> 'owner_id' = %s", (OWNER_ID,))
     connection.execute("DELETE FROM users WHERE id = %s", (OWNER_ID,))
@@ -63,21 +63,21 @@ def test_postgres_book_capacity_tracks_upgrades_and_downgrades() -> None:
         with pytest.raises(PermissionError, match="Project capacity"):
             create_book.execute(owner_id=OWNER_ID, title="Book 2", theme="Test", author_idea="Idea")
 
-        repository._connection._connection.execute("UPDATE users SET plan = 'creator' WHERE id = %s", (OWNER_ID,))
+        repository._connection.execute("UPDATE users SET plan = 'creator' WHERE id = %s", (OWNER_ID,))
         repository._connection.commit()
         create_book.execute(owner_id=OWNER_ID, title="Book 2", theme="Test", author_idea="Idea")
         create_book.execute(owner_id=OWNER_ID, title="Book 3", theme="Test", author_idea="Idea")
         with pytest.raises(PermissionError, match="Project capacity"):
             create_book.execute(owner_id=OWNER_ID, title="Book 4", theme="Test", author_idea="Idea")
 
-        repository._connection._connection.execute("UPDATE users SET plan = 'pro' WHERE id = %s", (OWNER_ID,))
+        repository._connection.execute("UPDATE users SET plan = 'pro' WHERE id = %s", (OWNER_ID,))
         repository._connection.commit()
         for index in range(4, 11):
             create_book.execute(owner_id=OWNER_ID, title=f"Book {index}", theme="Test", author_idea="Idea")
         with pytest.raises(PermissionError, match="Project capacity"):
             create_book.execute(owner_id=OWNER_ID, title="Book 11", theme="Test", author_idea="Idea")
 
-        repository._connection._connection.execute("UPDATE users SET plan = 'free' WHERE id = %s", (OWNER_ID,))
+        repository._connection.execute("UPDATE users SET plan = 'free' WHERE id = %s", (OWNER_ID,))
         repository._connection.commit()
         with pytest.raises(PermissionError, match="Project capacity"):
             create_book.execute(owner_id=OWNER_ID, title="Book 12", theme="Test", author_idea="Idea")
@@ -157,7 +157,7 @@ def test_postgres_workflow_capacity_enforces_limit_and_idempotency() -> None:
             monthly_limit=limit,
         ) is True
 
-        count = repository._connection._connection.execute(
+        count = repository._connection.execute(
             "SELECT COUNT(*) AS count FROM workflow_usage WHERE user_id = %s AND period_start = %s",
             (OWNER_ID, period),
         ).fetchone()["count"]
@@ -197,7 +197,7 @@ def test_postgres_workflow_capacity_is_atomic_under_concurrency() -> None:
         verification = _repository()
         try:
             assert sum(results) == limit
-            count = verification._connection._connection.execute(
+            count = verification._connection.execute(
                 "SELECT COUNT(*) AS count FROM workflow_usage WHERE user_id = %s AND period_start = %s",
                 (OWNER_ID, period),
             ).fetchone()["count"]

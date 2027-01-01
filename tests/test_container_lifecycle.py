@@ -13,6 +13,7 @@ def test_container_close_closes_every_postgres_resource_once() -> None:
     container = object.__new__(Container)
     container._closed = False
     resources = [ClosableResource() for _ in range(6)]
+    container.pool = ClosableResource()
     (
         container.repository,
         container.billing_repository,
@@ -26,3 +27,4 @@ def test_container_close_closes_every_postgres_resource_once() -> None:
     container.close()
 
     assert [resource.close_calls for resource in resources] == [1, 1, 1, 1, 1, 1]
+    assert container.pool.close_calls == 1

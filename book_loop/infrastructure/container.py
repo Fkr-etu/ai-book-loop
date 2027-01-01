@@ -55,7 +55,7 @@ from book_loop.infrastructure.auth_rate_limit import AuthRateLimiter
 from book_loop.infrastructure.config import Settings
 from book_loop.infrastructure.database.analysis_jobs import PostgresAnalysisJobStore
 from book_loop.infrastructure.database.canon_change_postgres import PostgresCanonChangeRepository
-from book_loop.infrastructure.database.postgres import PostgresWorkflowRunStore
+from book_loop.infrastructure.database.postgres import PostgresWorkflowRunStore, create_pool
 from book_loop.infrastructure.database.temporal_context import TemporalContextStore
 from book_loop.infrastructure.embeddings.factory import create_embedding_provider
 from book_loop.infrastructure.llm.assertion_extractor import LLMAssertionExtractor
@@ -76,16 +76,22 @@ class Container:
         self.settings = settings or Settings()
         if not self.settings.database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
             raise ValueError("Unsupported DATABASE_URL; PostgreSQL is required (postgresql://...)")
-        self.repository = PostgresCanonChangeRepository(self.settings.database_url)
+        self.pool = create_pool(
+            self.settings.database_url,
+            min_size=self.settings.database_pool_min_size,
+            max_size=self.settings.database_pool_max_size,
+            timeout=self.settings.database_pool_timeout_seconds,
+        )
+        self.repository = PostgresCanonChangeRepository(self.pool)
         self.temporal_context_store = TemporalContextStore(self.repository)
-        self.billing_repository = StripeBillingRepository(self.settings.database_url)
+        self.billing_repository = StripeBillingRepository(self.pool)
         self.billing = StripeBillingService(self.settings, self.billing_repository)
-        self.auth_rate_limiter = AuthRateLimiter(self.settings.database_url)
+        self.auth_rate_limiter = AuthRateLimiter(self.pool)
         self.password_hasher = Argon2PasswordHasher()
         self.token_service = JwtTokenService(self.settings.auth_secret_key)
-        self.workflow_store = PostgresWorkflowRunStore(self.settings.database_url)
-        self.analysis_job_store = PostgresAnalysisJobStore(self.settings.database_url)
-        self.observability = ObservabilityStore(self.settings.database_url)
+        self.workflow_store = PostgresWorkflowRunStore(self.pool)
+        self.analysis_job_store = PostgresAnalysisJobStore(self.pool)
+        self.observability = ObservabilityStore(self.pool)
         self.llm = create_llm(self.settings)
         self.grill_llm = self._llm_for("grill") if self.settings.llm_router_enabled else create_llm(self.settings, model=self.settings.grill_llm_model)
         self.embedding_provider = create_embedding_provider(self.settings)
@@ -166,6 +172,7 @@ class Container:
             return
         self._closed = True
         with ExitStack() as resources:
+            resources.callback(self.pool.close)
             for resource in (
                 self.repository,
                 self.billing_repository,

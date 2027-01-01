@@ -17,7 +17,7 @@ pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="DATABASE_URL is requir
 def test_postgres_canonical_fact_history_and_active_invariant() -> None:
     repository = PostgresBookRepository(DATABASE_URL)  # type: ignore[arg-type]
     try:
-        connection = repository._connection._connection
+        connection = repository._connection
         connection.execute("DELETE FROM canonical_facts WHERE book_id = %s", ("pg-test-book",))
         connection.commit()
 
@@ -64,7 +64,7 @@ def test_postgres_canonical_fact_history_and_active_invariant() -> None:
             repository.save_canonical_fact(duplicate_active)
         connection.rollback()
     finally:
-        repository._connection._connection.execute(
+        repository._connection.execute(
             "DELETE FROM canonical_facts WHERE book_id = %s", ("pg-test-book",)
         )
         repository._connection.commit()
@@ -75,7 +75,7 @@ def test_postgres_transaction_rolls_back_all_repository_operations() -> None:
     repository = PostgresBookRepository(DATABASE_URL)  # type: ignore[arg-type]
     book_id = "pg-transaction-book"
     try:
-        connection = repository._connection._connection
+        connection = repository._connection
         connection.execute("DELETE FROM canonical_facts WHERE book_id = %s", (book_id,))
         connection.commit()
 
@@ -101,7 +101,7 @@ def test_postgres_transaction_rolls_back_all_repository_operations() -> None:
             book_id=book_id, subject="Rollback", predicate="state"
         ) == []
     finally:
-        repository._connection._connection.execute(
+        repository._connection.execute(
             "DELETE FROM canonical_facts WHERE book_id = %s", (book_id,)
         )
         repository._connection.commit()
@@ -114,7 +114,7 @@ def test_postgres_concurrent_accepts_of_same_assertion_are_idempotent() -> None:
     assertion_id = "pg-concurrent-assertion"
     repository = PostgresBookRepository(DATABASE_URL)  # type: ignore[arg-type]
     try:
-        connection = repository._connection._connection
+        connection = repository._connection
         connection.execute("DELETE FROM review_decisions WHERE assertion_id = %s", (assertion_id,))
         connection.execute("DELETE FROM canonical_facts WHERE book_id = %s", (book_id,))
         connection.execute("DELETE FROM assertions WHERE id = %s", (assertion_id,))
@@ -182,7 +182,7 @@ def test_postgres_concurrent_accepts_of_same_assertion_are_idempotent() -> None:
     finally:
         cleanup = PostgresBookRepository(DATABASE_URL)  # type: ignore[arg-type]
         try:
-            cleanup_connection = cleanup._connection._connection
+            cleanup_connection = cleanup._connection
             cleanup_connection.execute("DELETE FROM review_decisions WHERE assertion_id = %s", (assertion_id,))
             cleanup_connection.execute("DELETE FROM canonical_facts WHERE book_id = %s", (book_id,))
             cleanup_connection.execute("DELETE FROM assertions WHERE id = %s", (assertion_id,))

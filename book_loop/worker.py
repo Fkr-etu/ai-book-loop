@@ -39,8 +39,8 @@ class AnalysisWorker:
         self.lease_seconds = int(os.getenv("ANALYSIS_JOB_LEASE_SECONDS", "900"))
         self.poll_seconds = float(os.getenv("ANALYSIS_JOB_POLL_SECONDS", "2"))
         self._stop = threading.Event()
-        self.store = PostgresAnalysisJobStore(self.settings.database_url)
         self.container = Container(self.settings)
+        self.store = self.container.analysis_job_store
         self.health_server: ThreadingHTTPServer | None = None
 
     def stop(self, *_args) -> None:
@@ -61,7 +61,7 @@ class AnalysisWorker:
                     continue
                 self._run_job(job.id)
         finally:
-            self.store.close()
+            self.container.close()
             if self.health_server is not None:
                 self.health_server.server_close()
             log_event(logger, logging.INFO, "analysis_worker_stopped", worker_id=self.worker_id)
@@ -185,15 +185,12 @@ class AnalysisWorker:
 
     def _heartbeat_loop(self, job_id: str, stop: threading.Event) -> None:
         interval = max(1, self.lease_seconds // 3)
-        heartbeat_store = PostgresAnalysisJobStore(self.settings.database_url)
-        try:
-            while not stop.wait(interval):
-                try:
-                    heartbeat_store.heartbeat(job_id=job_id, worker_id=self.worker_id, lease_seconds=self.lease_seconds)
-                except Exception:
-                    log_event(logger, logging.ERROR, "analysis_job_heartbeat_failed", job_id=job_id, worker_id=self.worker_id)
-        finally:
-            heartbeat_store.close()
+        heartbeat_store = PostgresAnalysisJobStore(self.container.pool)
+        while not stop.wait(interval):
+            try:
+                heartbeat_store.heartbeat(job_id=job_id, worker_id=self.worker_id, lease_seconds=self.lease_seconds)
+            except Exception:
+                log_event(logger, logging.ERROR, "analysis_job_heartbeat_failed", job_id=job_id, worker_id=self.worker_id)
 
 
 if __name__ == "__main__":

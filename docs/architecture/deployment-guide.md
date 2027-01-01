@@ -76,6 +76,8 @@ Les Pull Requests et branches de travail exécutent uniquement le CI. Elles ne d
 
 Le backend utilise PostgreSQL via `DATABASE_URL`.
 
+Les connexions PostgreSQL sont mutualisées dans un pool borné possédé par le composition root (ADR-0011) : `DATABASE_POOL_MIN_SIZE` (défaut `1`), `DATABASE_POOL_MAX_SIZE` (défaut `10`) et `DATABASE_POOL_TIMEOUT_SECONDS` (défaut `30`). Le maximum doit rester inférieur au `max_connections` de l'instance Cloud SQL en tenant compte de la concurrence Cloud Run de l'API (`8`) et du worker (`1`). Le pool est fermé à la fin du lifespan FastAPI et à l'arrêt du worker.
+
 Le frontend n'expose pas l'URL de l'API au navigateur. `API_INTERNAL_URL` est utilisé lors du build Next.js pour configurer le proxy `/api/*`. Le client appelle toujours des chemins relatifs (`/api/...`) sur l'origine du frontend.
 
 Les analyses longues utilisent la queue PostgreSQL `analysis_jobs` : l'API retourne `202 Accepted`, puis le worker traite le job et renouvelle son lease jusqu'à terminaison.
