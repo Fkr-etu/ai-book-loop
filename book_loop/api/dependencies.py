@@ -12,13 +12,19 @@ def get_container(request: Request) -> Container:
     return request.app.state.container
 
 
+def get_session_token(request: Request) -> str | None:
+    token = request.cookies.get(COOKIE_NAME)
+    if token:
+        return token
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        return auth_header.removeprefix("Bearer ")
+    return None
+
+
 def get_current_user(request: Request) -> UserPublic:
     container = get_container(request)
-    token = request.cookies.get(COOKIE_NAME)
-    if not token:
-        auth_header = request.headers.get("Authorization", "")
-        if auth_header.startswith("Bearer "):
-            token = auth_header.removeprefix("Bearer ")
+    token = get_session_token(request)
     if not token:
         raise HTTPException(status_code=401, detail="Non authentifié.")
     try:
@@ -51,5 +57,5 @@ def set_session_cookie(response: Response, token: str, container: Container) -> 
         secure=container.settings.auth_cookie_secure,
         samesite=container.settings.auth_cookie_samesite,
         path="/",
-        max_age=7 * 24 * 3600,
+        max_age=container.settings.auth_session_ttl_seconds,
     )

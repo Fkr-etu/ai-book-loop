@@ -43,7 +43,7 @@ Créer dans Secret Manager les secrets nécessaires à l'environnement :
 
 - `DATABASE_URL` ;
 - `GEMINI_API_KEY` ;
-- `AUTH_SECRET_KEY`.
+- `AUTH_SECRET_KEY` uniquement pour un rollback d’urgence vers une version JWT antérieure à l’ADR-0013 ; il ne signe plus les sessions opaques courantes.
 
 Les workloads Cloud Run et le job de migration reçoivent uniquement les secrets dont ils ont besoin via leurs comptes de service.
 

@@ -1,18 +1,19 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
+import hashlib
 import re
+import secrets
+from uuid import uuid4
 
 import argon2
-import jwt
 
-from book_loop.application.ports.auth import AuthToken
+from book_loop.application.ports.auth import AuthRepository, AuthSession, AuthToken
 from book_loop.domain.models import User, UserPublic
 
 _ph = argon2.PasswordHasher()
-ALGORITHM = "HS256"
 COOKIE_NAME = "session_token"
-ACCESS_TOKEN_EXPIRE_DAYS = 7
 PASSWORD_MIN_LENGTH = 12
 PASSWORD_POLICY_MESSAGE = (
     "Le mot de passe doit contenir au moins 12 caractères, "
@@ -46,24 +47,6 @@ def verify_password(password: str, hashed_password: str) -> bool:
         return False
 
 
-def _key(secret_key: str) -> str:
-    if not secret_key:
-        raise RuntimeError("AUTH_SECRET_KEY must be configured")
-    return secret_key
-
-
-def create_access_token(user: User | UserPublic, *, secret_key: str, expires_delta: timedelta | None = None) -> str:
-    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS))
-    return jwt.encode({"sub": user.id, "exp": expire}, _key(secret_key), algorithm=ALGORITHM)
-
-
-def decode_access_token(token: str, *, secret_key: str) -> dict | None:
-    try:
-        return jwt.decode(token, _key(secret_key), algorithms=[ALGORITHM])
-    except jwt.PyJWTError:
-        return None
-
-
 class Argon2PasswordHasher:
     def validate(self, password: str) -> str:
         return validate_password(password)
@@ -75,12 +58,44 @@ class Argon2PasswordHasher:
         return verify_password(password, password_hash)
 
 
-class JwtTokenService:
-    def __init__(self, secret_key: str) -> None:
-        self.secret_key = secret_key
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+class OpaqueTokenService:
+    def __init__(self, repository: AuthRepository, *, ttl_seconds: int, clock: Callable[[], datetime] = _utc_now) -> None:
+        if ttl_seconds <= 0:
+            raise ValueError("Session TTL must be positive")
+        self.repository = repository
+        self.ttl_seconds = ttl_seconds
+        self.clock = clock
 
     def issue(self, user: User | UserPublic) -> AuthToken:
-        return AuthToken(create_access_token(user, secret_key=self.secret_key))
+        now = self.clock()
+        token = secrets.token_urlsafe(32)
+        self.repository.create_auth_session(
+            AuthSession(
+                id=f"sess-{uuid4().hex}",
+                user_id=user.id,
+                token_hash=_token_hash(token),
+                created_at=now,
+                expires_at=now + timedelta(seconds=self.ttl_seconds),
+            )
+        )
+        return AuthToken(token)
 
     def decode(self, token: str) -> dict | None:
-        return decode_access_token(token, secret_key=self.secret_key)
+        if not token:
+            return None
+        session = self.repository.get_auth_session_by_token_hash(_token_hash(token))
+        if session is None or session.revoked_at is not None or session.expires_at <= self.clock():
+            return None
+        return {"sub": session.user_id}
+
+    def revoke(self, token: str) -> None:
+        if token:
+            self.repository.revoke_auth_session(_token_hash(token), revoked_at=self.clock())

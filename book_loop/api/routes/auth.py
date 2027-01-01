@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
 
-from book_loop.api.dependencies import COOKIE_NAME, get_container, get_current_user, set_session_cookie
+from book_loop.api.dependencies import COOKIE_NAME, get_container, get_current_user, get_session_token, set_session_cookie
 from book_loop.application.ports.auth import email_key, ip_key
 from book_loop.domain.models import UserPublic
 from book_loop.infrastructure.container import Container
@@ -74,7 +74,8 @@ def login(payload: LoginPayload, response: Response, request: Request, container
 
 
 @router.post("/logout")
-def logout(response: Response) -> dict[str, Any]:
+def logout(request: Request, response: Response, container: Container = Depends(get_container)) -> dict[str, Any]:
+    container.logout_user_use_case.execute(token=get_session_token(request))
     response.delete_cookie(key=COOKIE_NAME, path="/")
     return {"message": "Déconnexion réussie."}
 

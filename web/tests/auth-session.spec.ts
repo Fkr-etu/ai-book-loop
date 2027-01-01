@@ -51,6 +51,38 @@ test.describe("Book Loop — authentication journey", () => {
     await expect(page).toHaveURL(/\/studio$/);
   });
 
+  test("rejects a copied session cookie after logout", async ({ page, browser }) => {
+    const email = `auth-replay-e2e-${Date.now()}@bookloop-e2e.com`;
+    const register = await page.request.post("/api/auth/register", {
+      data: { email, password, name: "Auth Replay E2E Author" },
+    });
+    expect(register.status()).toBe(201);
+
+    const sessionCookie = (await page.context().cookies()).find((cookie) => cookie.name === "session_token");
+    if (!sessionCookie) throw new Error("Registration did not create a session cookie");
+
+    const copiedContext = await browser.newContext({ baseURL: "http://localhost:3000" });
+    try {
+      await copiedContext.addCookies([
+        {
+          name: sessionCookie.name,
+          value: sessionCookie.value,
+          url: "http://localhost:3000",
+          httpOnly: true,
+          sameSite: "Lax",
+        },
+      ]);
+      const copiedPage = await copiedContext.newPage();
+      expect((await copiedPage.request.get("/api/auth/me")).status()).toBe(200);
+
+      expect((await page.request.post("/api/auth/logout")).status()).toBe(200);
+      expect((await page.request.get("/api/auth/me")).status()).toBe(401);
+      expect((await copiedPage.request.get("/api/auth/me")).status()).toBe(401);
+    } finally {
+      await copiedContext.close();
+    }
+  });
+
   test("exposes working legal destinations from registration", async ({ page }) => {
     await page.goto("/register");
     await refuseCookieBanner(page);

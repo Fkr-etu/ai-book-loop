@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 import hashlib
 from typing import Protocol
 
@@ -10,6 +11,16 @@ from book_loop.domain.models import User, UserPublic
 @dataclass(frozen=True)
 class AuthToken:
     value: str
+
+
+@dataclass(frozen=True)
+class AuthSession:
+    id: str
+    user_id: str
+    token_hash: str
+    created_at: datetime
+    expires_at: datetime
+    revoked_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -23,6 +34,9 @@ class AuthRepository(Protocol):
     def get_user_by_email(self, email: str) -> User | None: ...
     def get_user_by_id(self, user_id: str) -> User | None: ...
     def create_user(self, user: User) -> User: ...
+    def create_auth_session(self, session: AuthSession) -> None: ...
+    def get_auth_session_by_token_hash(self, token_hash: str) -> AuthSession | None: ...
+    def revoke_auth_session(self, token_hash: str, *, revoked_at: datetime) -> None: ...
 
 
 class PasswordHasher(Protocol):
@@ -34,6 +48,7 @@ class PasswordHasher(Protocol):
 class TokenService(Protocol):
     def issue(self, user: User | UserPublic) -> AuthToken: ...
     def decode(self, token: str) -> dict | None: ...
+    def revoke(self, token: str) -> None: ...
 
 
 class AuthRateLimiter(Protocol):

@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     linguistic_language: str = "fr"
     spacy_model: str = "fr_core_news_sm"
     auth_secret_key: str = ""
+    auth_session_ttl_seconds: int = 7 * 24 * 3600
     auth_cookie_secure: bool = False
     auth_cookie_samesite: str = "lax"
     auth_login_rate_limit: int = 5
@@ -72,6 +73,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_auth_security(self) -> "Settings":
         environment = self.app_environment.strip().lower()
+        if self.auth_session_ttl_seconds <= 0:
+            raise ValueError("AUTH_SESSION_TTL_SECONDS must be positive")
         if self.auth_cookie_samesite not in {"lax", "strict", "none"}:
             raise ValueError("AUTH_COOKIE_SAMESITE must be lax, strict, or none")
         if environment not in {"local", "test"}:

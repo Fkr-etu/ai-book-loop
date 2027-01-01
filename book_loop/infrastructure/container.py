@@ -38,6 +38,7 @@ from book_loop.application.use_cases.list_canonical_facts import ListCanonicalFa
 from book_loop.application.use_cases.list_character_relations import ListCharacterRelations
 from book_loop.application.use_cases.list_characters import ListCharacters
 from book_loop.application.use_cases.login_user import LoginUser
+from book_loop.application.use_cases.logout_user import LogoutUser
 from book_loop.application.use_cases.propose_canon_change import ProposeCanonChange
 from book_loop.application.use_cases.reject_chapter import RejectChapter
 from book_loop.application.use_cases.register_user import RegisterUser
@@ -50,7 +51,7 @@ from book_loop.application.use_cases.update_book import UpdateBook
 from book_loop.application.use_cases.update_character import UpdateCharacter
 from book_loop.application.use_cases.update_outline import UpdateOutline
 from book_loop.application.use_cases.grill import Grill
-from book_loop.infrastructure.auth import Argon2PasswordHasher, DUMMY_PASSWORD_HASH, JwtTokenService
+from book_loop.infrastructure.auth import Argon2PasswordHasher, DUMMY_PASSWORD_HASH, OpaqueTokenService
 from book_loop.infrastructure.auth_rate_limit import AuthRateLimiter
 from book_loop.infrastructure.config import Settings
 from book_loop.infrastructure.database.analysis_jobs import PostgresAnalysisJobStore
@@ -89,7 +90,7 @@ class Container:
         self.billing = StripeBillingService(self.settings, self.billing_repository)
         self.auth_rate_limiter = AuthRateLimiter(self.pool)
         self.password_hasher = Argon2PasswordHasher()
-        self.token_service = JwtTokenService(self.settings.auth_secret_key)
+        self.token_service = OpaqueTokenService(self.repository, ttl_seconds=self.settings.auth_session_ttl_seconds)
         self.workflow_store = PostgresWorkflowRunStore(self.pool)
         self.analysis_job_store = PostgresAnalysisJobStore(self.pool)
         self.observability = ObservabilityStore(self.pool)
@@ -112,6 +113,7 @@ class Container:
         self.register_user_use_case = RegisterUser(self.repository, self.password_hasher, self.token_service, self.auth_rate_limiter, rate_limit=self.settings.auth_register_rate_limit, rate_window_seconds=self.settings.auth_register_rate_window_seconds)
         self.login_user_use_case = LoginUser(self.repository, self.password_hasher, self.token_service, self.auth_rate_limiter, email_limit=self.settings.auth_login_rate_limit, email_window_seconds=self.settings.auth_login_rate_window_seconds, ip_limit=self.settings.auth_login_ip_rate_limit, ip_window_seconds=self.settings.auth_login_ip_rate_window_seconds, dummy_password_hash=DUMMY_PASSWORD_HASH)
         self.authenticate_user_use_case = AuthenticateUser(self.repository, self.token_service)
+        self.logout_user_use_case = LogoutUser(self.token_service)
 
     def _llm_for(self, task: str):
         binder = getattr(self.llm, "for_task", None)

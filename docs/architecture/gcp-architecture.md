@@ -75,7 +75,7 @@ Deux images sont conservées dans Artifact Registry : `book-loop-api` et `book-l
 
 ### 3.6 Secret Manager
 
-Les secrets applicatifs ne sont pas stockés dans Git. Les valeurs sensibles typiques sont `DATABASE_URL`, `GEMINI_API_KEY` et `AUTH_SECRET_KEY`.
+Les secrets applicatifs ne sont pas stockés dans Git. Les valeurs sensibles typiques sont `DATABASE_URL` et `GEMINI_API_KEY`. `AUTH_SECRET_KEY` est conservé uniquement pour un rollback d’urgence vers une version JWT antérieure à l’ADR-0013 ; les sessions opaques courantes ne l’utilisent pas.
 
 ### 3.7 Alembic / migrations
 
