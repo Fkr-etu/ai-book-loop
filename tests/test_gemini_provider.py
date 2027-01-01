@@ -37,7 +37,7 @@ class FakeClient:
 
 def test_gemini_provider_uses_interactions_api(monkeypatch):
     client = FakeClient("key")
-    monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
+    monkeypatch.setattr(gemini.genai, "Client", lambda api_key, http_options: client)
 
     provider = gemini.GeminiProvider(api_key="key", model="test-model")
     result = provider.generate(system_prompt="system", user_prompt="user")
@@ -50,6 +50,23 @@ def test_gemini_provider_uses_interactions_api(monkeypatch):
     }
 
 
+def test_gemini_provider_disables_sdk_automatic_retries(monkeypatch):
+    client = FakeClient("key")
+    captured = {}
+
+    def factory(api_key, http_options):
+        captured["api_key"] = api_key
+        captured["http_options"] = http_options
+        return client
+
+    monkeypatch.setattr(gemini.genai, "Client", factory)
+
+    gemini.GeminiProvider(api_key="key", model="test-model")
+
+    assert captured["api_key"] == "key"
+    assert captured["http_options"].retry_options.attempts == 1
+
+
 def test_gemini_provider_supports_native_structured_output(monkeypatch):
     client = FakeClient("key")
 
@@ -58,7 +75,7 @@ def test_gemini_provider_supports_native_structured_output(monkeypatch):
         return SimpleNamespace(output_text='{"score": 8.5, "approved": true}')
 
     client.interactions.create = create
-    monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
+    monkeypatch.setattr(gemini.genai, "Client", lambda api_key, http_options: client)
 
     provider = gemini.GeminiProvider(api_key="key", model="gemini-3.6-flash")
     result = provider.generate_structured(
@@ -87,7 +104,7 @@ def test_gemini_provider_rejects_schema_mismatch(monkeypatch):
     client.interactions.create = lambda **kwargs: SimpleNamespace(
         output_text='{"score": "not-a-number", "approved": true}'
     )
-    monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
+    monkeypatch.setattr(gemini.genai, "Client", lambda api_key, http_options: client)
 
     provider = gemini.GeminiProvider(api_key="key", model="gemini-3.6-flash")
     with pytest.raises(LLMProviderError, match="does not match ReviewPayload") as caught:
@@ -115,7 +132,7 @@ def test_gemini_provider_rejects_empty_response(monkeypatch):
 
     client = FakeClient("key")
     client.interactions.create = lambda **_: EmptyResponse()
-    monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
+    monkeypatch.setattr(gemini.genai, "Client", lambda api_key, http_options: client)
 
     provider = gemini.GeminiProvider(api_key="key", model="test-model")
     with pytest.raises(LLMProviderError, match="empty response") as caught:
@@ -140,7 +157,7 @@ def test_gemini_provider_classifies_api_errors(monkeypatch, status_code: int, ca
         raise genai_errors.APIError(status_code, {"error": {"message": "provider failure"}})
 
     client.interactions.create = create
-    monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
+    monkeypatch.setattr(gemini.genai, "Client", lambda api_key, http_options: client)
     provider = gemini.GeminiProvider(api_key="key", model="test-model")
 
     with pytest.raises(LLMProviderError) as caught:
@@ -156,7 +173,7 @@ def test_gemini_provider_classifies_transport_timeouts(monkeypatch):
         raise httpx.ReadTimeout("timeout")
 
     client.interactions.create = create
-    monkeypatch.setattr(gemini.genai, "Client", lambda api_key: client)
+    monkeypatch.setattr(gemini.genai, "Client", lambda api_key, http_options: client)
     provider = gemini.GeminiProvider(api_key="key", model="test-model")
 
     with pytest.raises(LLMProviderError) as caught:

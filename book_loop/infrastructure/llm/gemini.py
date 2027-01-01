@@ -4,6 +4,7 @@ from typing import Any, TypeVar
 
 from google import genai
 from google.genai import errors as genai_errors
+from google.genai import types
 import httpx
 from pydantic import BaseModel
 
@@ -27,7 +28,12 @@ class GeminiProvider(LLMProvider):
         if not model.strip():
             raise ValueError("A Gemini model is required for live generation")
         self.model = model
-        self.client = genai.Client(api_key=api_key)
+        self.client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
         self.last_usage: dict[str, int] | None = None
 
     def _capture_usage(self, interaction: object) -> None:
