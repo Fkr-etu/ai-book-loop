@@ -5,6 +5,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
+from book_loop.domain.llm_errors import LLMProviderError
 from book_loop.domain.protocols import LLMProvider
 
 StructuredModel = TypeVar("StructuredModel", bound=BaseModel)
@@ -60,19 +61,28 @@ class LLMRouter(LLMProvider):
         except KeyError as exc:
             raise RuntimeError(f"No LLM provider configured for target {route.target!r}") from exc
 
-    def _fallback_for(self, task: str) -> LLMProvider | None:
+    def _fallback_for(
+        self,
+        task: str,
+        *,
+        provider: LLMProvider,
+        error: Exception,
+    ) -> LLMProvider | None:
+        if not isinstance(error, LLMProviderError) or not error.retryable:
+            return None
         fallback_target = self._route_for(task).fallback_target
         if not fallback_target:
             return None
-        return self._providers.get(fallback_target)
+        fallback = self._providers.get(fallback_target)
+        return fallback if fallback is not provider else None
 
     def generate(self, *, system_prompt: str, user_prompt: str, task: str = "default") -> str:
         provider = self._provider_for(task)
         try:
             return provider.generate(system_prompt=system_prompt, user_prompt=user_prompt)
-        except Exception:
-            fallback = self._fallback_for(task)
-            if fallback is None or fallback is provider:
+        except Exception as exc:
+            fallback = self._fallback_for(task, provider=provider, error=exc)
+            if fallback is None:
                 raise
             return fallback.generate(system_prompt=system_prompt, user_prompt=user_prompt)
 
@@ -86,9 +96,9 @@ class LLMRouter(LLMProvider):
                 thinking_level=thinking_level,
                 max_output_tokens=max_output_tokens,
             )
-        except Exception:
-            fallback = self._fallback_for(task)
-            if fallback is None or fallback is provider:
+        except Exception as exc:
+            fallback = self._fallback_for(task, provider=provider, error=exc)
+            if fallback is None:
                 raise
             return fallback.generate_structured(
                 system_prompt=system_prompt,
