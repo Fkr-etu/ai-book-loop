@@ -67,6 +67,10 @@ The real-API Playwright spec `web/tests/auth-session.spec.ts` also copies the se
 
 The real-API CI job sets `AUTH_LOGIN_RATE_LIMIT`, `AUTH_LOGIN_IP_RATE_LIMIT` and `AUTH_REGISTER_RATE_LIMIT` to 100 because every journey shares one client IP and would otherwise consume the production default quota across specs. This is test-only isolation; `tests/test_auth_security.py` retains the focused low-limit throttling assertions and production configuration is unchanged.
 
+## Content Security Policy regressions
+
+`web/tests/csp.spec.ts` verifies production headers without `unsafe-eval`, fresh per-request nonces, matching server HTML and JSON-LD nonces, zero normal-journey violations, and detection of a deliberately unnonced network-served script. The nonce report-only scope is initially `/`; trusted runtime chunks inserted through `strict-dynamic` are not expected to carry individual nonces. Run a production build and then `npx playwright test tests/csp.spec.ts` from `web/`.
+
 ## Source-grounded story benchmark
 
 The _La Parure_ fixture separates deterministic harness validation from opt-in real-provider quality evaluation. Run the fake-provider harness with `uv run --no-sync pytest tests/test_ingestion.py tests/test_la_parure_benchmark.py`. Human reference review and explicit budget approval are required before any live pilot; see [La Parure story benchmark](../benchmarks/la-parure.md).

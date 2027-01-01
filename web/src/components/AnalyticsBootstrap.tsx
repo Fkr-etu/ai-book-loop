@@ -27,6 +27,8 @@ function loadGa4(): void {
   script.id = GA_SCRIPT_ID;
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+  const nonce = document.querySelector<HTMLMetaElement>("meta[name=csp-nonce]")?.content;
+  if (nonce) script.nonce = nonce;
   document.head.appendChild(script);
 }
 
