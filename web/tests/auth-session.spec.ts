@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { refuseCookieBanner } from "./cookieConsent";
 
 const realApiEnabled = process.env.NEXT_PUBLIC_USE_REAL_API === "true";
 const password = "BookLoop-Auth-123!";
@@ -10,15 +11,11 @@ test.describe("Book Loop — authentication journey", () => {
     const email = `auth-e2e-${Date.now()}@bookloop-e2e.com`;
 
     await page.goto("/register");
-    const cookieBanner = page.getByRole("complementary", { name: "Préférences de cookies" });
-    if (await cookieBanner.isVisible()) {
-      await cookieBanner.getByRole("button", { name: "Refuser" }).click();
-      await expect(cookieBanner).toBeHidden();
-    }
+    await refuseCookieBanner(page);
 
-    await page.getByLabel("Nom complet / Pseudonyme d'auteur").fill("Auth E2E Author");
+    await page.getByLabel("Nom ou pseudonyme").fill("Auth E2E Author");
     await page.getByLabel("Adresse e-mail").fill(email);
-    await page.getByLabel("Mot de passe").fill(password);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Créer mon compte" }).click();
     await expect(page).toHaveURL(/\/setup$/);
 
@@ -31,19 +28,19 @@ test.describe("Book Loop — authentication journey", () => {
     await expect(page.getByText(email)).toBeVisible();
 
     await page.getByRole("button", { name: "Se déconnecter" }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await page.waitForURL(/\/login$/);
 
     const meAfterLogout = await page.request.get("/api/auth/me");
     expect(meAfterLogout.status()).toBe(401);
 
     await page.getByLabel("Adresse e-mail").fill(email);
-    await page.getByLabel("Mot de passe").fill("Wrong-Password-123!");
-    await page.getByRole("button", { name: "Connexion" }).click();
-    await expect(page.getByRole("alert")).toContainText("Adresse e-mail ou mot de passe incorrect.");
+    await page.getByLabel("Mot de passe", { exact: true }).fill("Wrong-Password-123!");
+    await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Adresse e-mail ou mot de passe incorrect." })).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
 
-    await page.getByLabel("Mot de passe").fill(password);
-    await page.getByRole("button", { name: "Connexion" }).click();
+    await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Se connecter", exact: true }).click();
     await expect(page).toHaveURL(/\/studio$/);
 
     const meAfterLogin = await page.request.get("/api/auth/me");
@@ -56,13 +53,15 @@ test.describe("Book Loop — authentication journey", () => {
 
   test("exposes working legal destinations from registration", async ({ page }) => {
     await page.goto("/register");
+    await refuseCookieBanner(page);
 
     await page.getByRole("link", { name: "Conditions d'utilisation" }).click();
-    await expect(page).toHaveURL(/\/terms$/);
-    await expect(page.getByRole("heading", { name: "Conditions d’utilisation" })).toBeVisible();
+    await expect(page).toHaveURL(/\/cgv$/);
+    await expect(page.getByRole("heading", { name: "Conditions générales de vente" })).toBeVisible();
 
-    await page.getByRole("link", { name: "Consulter la politique de confidentialité" }).click();
-    await expect(page).toHaveURL(/\/privacy$/);
+    await page.goto("/register");
+    await page.getByRole("link", { name: "Politique de confidentialité" }).click();
+    await expect(page).toHaveURL(/\/politique-confidentialite$/);
     await expect(page.getByRole("heading", { name: "Politique de confidentialité" })).toBeVisible();
   });
 });

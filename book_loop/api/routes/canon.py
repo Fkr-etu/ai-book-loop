@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from book_loop.api.dependencies import get_container, get_current_user, get_owned_book
-from book_loop.domain.analysis_job import AnalysisJobStatus
+from book_loop.api.job_serialization import serialize_analysis_job
 from book_loop.domain.canon_change import CanonChangeProposalStaleError, CanonChangeReviewDecisionType
 from book_loop.domain.models import ReviewDecisionType, UserPublic
 from book_loop.infrastructure.container import Container
@@ -32,25 +32,6 @@ class CanonChangeProposalPayload(BaseModel):
 class ReviewCanonChangePayload(BaseModel):
     decision: str
     rationale: str = ""
-
-
-def _serialize_job(job) -> dict[str, Any]:
-    return {
-        "job_id": job.id,
-        "book_id": job.book_id,
-        "analysis_type": job.analysis_type,
-        "status": job.status.value,
-        "progress": job.progress,
-        "current_step": job.current_step,
-        "attempt": job.attempt,
-        "created_at": job.created_at,
-        "started_at": job.started_at,
-        "completed_at": job.completed_at,
-        "failed_at": job.failed_at,
-        "error_code": job.error_code,
-        "error_message": job.error_message,
-        "result": job.result if job.status == AnalysisJobStatus.SUCCEEDED else None,
-    }
 
 
 @router.get("/assertions")
@@ -101,7 +82,7 @@ def analyze_consistency(
         status=job.status.value,
         attempt=job.attempt,
     )
-    return _serialize_job(job)
+    return serialize_analysis_job(job)
 
 
 @router.get("/consistency/analyses/{job_id}")
@@ -119,7 +100,7 @@ def get_consistency_analysis(
         raise HTTPException(status_code=404, detail="Analyse introuvable.") from exc
     if job.book_id != book_id:
         raise HTTPException(status_code=404, detail="Analyse introuvable.")
-    return _serialize_job(job)
+    return serialize_analysis_job(job)
 
 
 @router.get("/canonical-facts")

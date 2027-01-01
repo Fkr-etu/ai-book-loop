@@ -10,7 +10,7 @@ import { ArrowRight, BookOpen, CheckCircle2, Feather, Plus, Sparkles, Trash2, Up
 function errorMessage(error: unknown): string { if (error instanceof RealApiError) return getApiErrorMessage(error, error.message); return "Impossible de charger vos livres."; }
 export default function DashboardPage() {
   const router = useRouter(); const [user, setUser] = useState<BackendUser | null>(null); const [books, setBooks] = useState<BackendBook[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [bookToDelete, setBookToDelete] = useState<BackendBook | null>(null); const [confirmation, setConfirmation] = useState(""); const [deleting, setDeleting] = useState(false); const [deleteError, setDeleteError] = useState<string | null>(null);
-  const refresh = async () => { setLoading(true); setError(null); try { const currentUser = await realApiClient.getCurrentUser(); if (!currentUser) { router.replace("/login"); return; } setUser(currentUser); setBooks(await realApiClient.listBooks()); } catch (err) { setError(errorMessage(err)); } finally { setLoading(false); } };
+  const refresh = async () => { setLoading(true); setError(null); try { const currentUser = await realApiClient.getCurrentUser(); if (!currentUser) { router.replace(`/login?next=${encodeURIComponent("/dashboard")}`); return; } setUser(currentUser); setBooks(await realApiClient.listBooks()); } catch (err) { setError(errorMessage(err)); } finally { setLoading(false); } };
   useEffect(() => { void refresh(); }, []);
   const totalChapters = useMemo(() => books.reduce((total, book) => total + book.chapters.length, 0), [books]);
   const closeDelete = () => { setBookToDelete(null); setConfirmation(""); setDeleteError(null); };

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { refuseCookieBanner } from "./cookieConsent";
 
 const realApiEnabled = process.env.NEXT_PUBLIC_USE_REAL_API === "true";
 
@@ -10,15 +11,11 @@ test.describe("Book Loop — real API billing quota", () => {
     const password = "BookLoop-Billing-123!";
 
     await page.goto("/register");
-    const cookieBanner = page.getByRole("complementary", { name: "Préférences de cookies" });
-    if (await cookieBanner.isVisible()) {
-      await cookieBanner.getByRole("button", { name: "Refuser" }).click();
-      await expect(cookieBanner).toBeHidden();
-    }
+    await refuseCookieBanner(page);
 
-    await page.getByPlaceholder("Votre nom ou pseudonyme").fill("Billing E2E Author");
-    await page.getByPlaceholder("votre@email.com").fill(email);
-    await page.getByPlaceholder("Créez un mot de passe robuste").fill(password);
+    await page.getByLabel("Nom ou pseudonyme").fill("Billing E2E Author");
+    await page.getByLabel("Adresse e-mail").fill(email);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Créer mon compte", exact: true }).click();
 
     await expect(page).toHaveURL(/\/setup$/);
@@ -29,7 +26,7 @@ test.describe("Book Loop — real API billing quota", () => {
     await page.getByLabel("Qu'aimeriez-vous faire ressentir, raconter ou explorer ?").fill("Vérifier les limites du forfait.");
     await page.getByTestId("next-step-btn").click();
     await page.getByRole("button", { name: "Voir la synthèse" }).click();
-    await page.getByRole("button", { name: /C'est bien ça — commencer l'atelier/ }).click();
+    await page.getByRole("button", { name: /C’est bien ça — commencer l’atelier/ }).click();
 
     await expect(page).toHaveURL(/\/studio\?bookId=/);
     await page.goto("/dashboard");
@@ -48,11 +45,11 @@ test.describe("Book Loop — real API billing quota", () => {
     const createResponsePromise = page.waitForResponse(
       (response) => response.url().endsWith("/api/books") && response.request().method() === "POST"
     );
-    await page.getByRole("button", { name: /C'est bien ça — commencer l'atelier/ }).click();
+    await page.getByRole("button", { name: /C’est bien ça — commencer l’atelier/ }).click();
 
     const createResponse = await createResponsePromise;
     expect(createResponse.status()).toBe(429);
-    await expect(page.getByRole("alert")).toContainText("La limite de votre forfait est atteinte");
+    await expect(page.getByRole("alert").filter({ hasText: "La limite de votre forfait est atteinte" })).toBeVisible();
     await expect(page).toHaveURL(/\/setup$/);
   });
 });

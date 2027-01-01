@@ -1,5 +1,5 @@
 import type { BookState, Character, LoreItem, SceneReview, CanonicalContextResponse, IngestionResult, Assertion, UserProfile } from "@/types";
-import type { BackendWorkflowRun } from "@/types/api";
+import type { BackendAnalysisJob, BackendWorkflowRun } from "@/types/api";
 import { realApiClient } from "@/services/realApiClient";
 import { adaptBackendBook } from "@/services/bookAdapter";
 import type { BookApi } from "@/services/api";
@@ -35,6 +35,8 @@ export class RealBookApi implements BookApi {
     // Keep the legacy BookApi contract for studio pages while the real import is now asynchronous.
     return { source_document: { id: job.job_id, book_id: id, name, source_type: sourceType || "markdown", content, content_hash: "", version: 1 }, assertions: [], already_ingested: false };
   }
+  async startDocumentIngestion(id: string, name: string, content: string, sourceType?: string): Promise<BackendAnalysisJob> { return realApiClient.ingestDocument(id, name, content, sourceType); }
+  async getDocumentIngestionJob(id: string, jobId: string): Promise<BackendAnalysisJob> { return realApiClient.getIngestionJob(id, jobId); }
   async listAssertions(id: string): Promise<Assertion[]> { return realApiClient.listAssertions(id) as Promise<Assertion[]>; }
   async reviewAssertion(id: string, assertionId: string, decision: "accept" | "reject" | "defer", rationale?: string): Promise<void> { return realApiClient.reviewAssertion(id, assertionId, decision, rationale); }
   async loginUser(email: string, password: string): Promise<UserProfile> { return realApiClient.login(email, password) as Promise<UserProfile>; }

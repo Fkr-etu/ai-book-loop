@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { refuseCookieBanner } from "./cookieConsent";
 
 const realApiEnabled = process.env.NEXT_PUBLIC_USE_REAL_API === "true";
 
@@ -18,15 +19,11 @@ test.describe("Book Loop — protected routes and session expiry", () => {
     const password = "BookLoop-Protected-123!";
 
     await page.goto("/register");
-    const cookieBanner = page.getByRole("complementary", { name: "Préférences de cookies" });
-    if (await cookieBanner.isVisible()) {
-      await cookieBanner.getByRole("button", { name: "Refuser" }).click();
-      await expect(cookieBanner).toBeHidden();
-    }
+    await refuseCookieBanner(page);
 
-    await page.getByLabel("Nom complet / Pseudonyme d'auteur").fill("Protected E2E Author");
+    await page.getByLabel("Nom ou pseudonyme").fill("Protected E2E Author");
     await page.getByLabel("Adresse e-mail").fill(email);
-    await page.getByLabel("Mot de passe").fill(password);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Créer mon compte" }).click();
     await expect(page).toHaveURL(/\/setup$/);
 
@@ -35,11 +32,11 @@ test.describe("Book Loop — protected routes and session expiry", () => {
 
     await page.context().clearCookies();
     await page.goto("/studio?bookId=session-expiry-test");
-    await expect(page).toHaveURL(/\/login\?next=%2Fstudio%3FbookId%3Dsession-expiry-test$/);
+    await page.waitForURL(/\/login\?next=%2Fstudio%3FbookId%3Dsession-expiry-test$/);
 
     await page.getByLabel("Adresse e-mail").fill(email);
-    await page.getByLabel("Mot de passe").fill(password);
-    await page.getByRole("button", { name: "Connexion" }).click();
+    await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Se connecter", exact: true }).click();
     await expect(page).toHaveURL(/\/studio\?bookId=session-expiry-test$/);
   });
 });

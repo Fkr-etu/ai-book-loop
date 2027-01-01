@@ -130,10 +130,10 @@ def test_document_ingestion_enqueues_background_job(test_client):
     assert data["book_id"] == book_id
     assert data["analysis_type"] == "ingestion"
     assert data["status"] == "queued"
-    assert data["id"]
-    status = test_client.get(f"/api/books/{book_id}/documents/ingest/{data['id']}")
+    assert data["job_id"]
+    status = test_client.get(f"/api/books/{book_id}/documents/ingest/{data['job_id']}")
     assert status.status_code == 200
-    assert status.json()["id"] == data["id"]
+    assert status.json()["job_id"] == data["job_id"]
 
 
 def test_approving_chapter_syncs_proposed_canon(test_client):

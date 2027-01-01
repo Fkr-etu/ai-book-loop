@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { refuseCookieBanner } from "./cookieConsent";
+import { completeMinimalSetup } from "./setupJourney";
 
 const realApiEnabled = process.env.NEXT_PUBLIC_USE_REAL_API === "true";
 const password = "BookLoop-Auth-123!";
@@ -10,15 +12,11 @@ test.describe("Book Loop — same-origin auth session", () => {
     const email = `same-origin-login-e2e-${Date.now()}@bookloop-e2e.com`;
 
     await page.goto("/register");
-    const cookieBanner = page.getByRole("complementary", { name: "Préférences de cookies" });
-    if (await cookieBanner.isVisible()) {
-      await cookieBanner.getByRole("button", { name: "Refuser" }).click();
-      await expect(cookieBanner).toBeHidden();
-    }
+    await refuseCookieBanner(page);
 
-    await page.getByLabel("Nom complet / Pseudonyme d'auteur").fill("Same Origin E2E Author");
+    await page.getByLabel("Nom ou pseudonyme").fill("Same Origin E2E Author");
     await page.getByLabel("Adresse e-mail").fill(email);
-    await page.getByLabel("Mot de passe").fill(password);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Créer mon compte" }).click();
     await expect(page).toHaveURL(/\/setup$/);
 
@@ -28,7 +26,7 @@ test.describe("Book Loop — same-origin auth session", () => {
 
     await page.goto("/login");
     await page.getByLabel("Adresse e-mail").fill(email);
-    await page.getByLabel("Mot de passe").fill(password);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/studio$/);
 
@@ -40,7 +38,7 @@ test.describe("Book Loop — same-origin auth session", () => {
     const createBookResponsePromise = page.waitForResponse(
       (response) => response.url().endsWith("/api/books") && response.request().method() === "POST",
     );
-    await page.getByRole("button", { name: "C’est bien ça — commencer l’atelier" }).click();
+    await completeMinimalSetup(page, `Livre session ${Date.now()}`, "Vérifier que la session survive à la création du premier livre.");
     const createBookResponse = await createBookResponsePromise;
     expect(createBookResponse.ok(), `POST /api/books returned ${createBookResponse.status()}`).toBeTruthy();
   });
