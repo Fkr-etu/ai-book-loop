@@ -9,6 +9,8 @@ Runtime configuration is owned by infrastructure settings and consumed by the co
 - Keep credentials out of source control.
 - Tests should provide deterministic fake dependencies instead of production credentials.
 
+Operational secret rotation, immutable versions, read-only mounts and forwarded-proxy trust are covered by the [provider-independent security runbook](../security/rotation-and-proxy-trust.md).
+
 ## LLM provider
 
 The production provider is Gemini, behind the application's LLM protocol. Provider-specific configuration stays in infrastructure so application behavior does not depend on Gemini-specific APIs.

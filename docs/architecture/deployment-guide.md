@@ -49,6 +49,8 @@ Les workloads Cloud Run et le job de migration reçoivent uniquement les secrets
 
 Aucune valeur secrète ne doit être commitée dans Git.
 
+Pour la rotation, le montage en lecture seule et la confiance aux en-têtes forwarded, appliquer le [runbook indépendant du fournisseur](../security/rotation-and-proxy-trust.md). Les références GCP de ce guide décrivent l’existant et doivent être revues à l’aune de ce runbook avant toute réutilisation ou migration.
+
 ## 4. Migrations PostgreSQL
 
 Les migrations sont versionnées dans Alembic.
