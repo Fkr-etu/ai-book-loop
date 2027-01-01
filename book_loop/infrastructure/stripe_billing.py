@@ -3,28 +3,22 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-import psycopg
 import stripe
-from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from book_loop.domain.models import SubscriptionPlan
 from book_loop.infrastructure.config import Settings
+from book_loop.infrastructure.database.postgres import _PostgresConnectionAdapter
 
 
 PAID_SUBSCRIPTION_STATUSES = {"active", "trialing"}
 
 
-def _normalize_postgres_url(database_url: str) -> str:
-    if database_url.startswith("postgresql+psycopg://"):
-        return database_url.replace("postgresql+psycopg://", "postgresql://", 1)
-    return database_url
-
-
 class StripeBillingRepository:
     """Persistence adapter for Stripe-owned billing metadata."""
 
-    def __init__(self, database_url: str) -> None:
-        self._connection = psycopg.connect(_normalize_postgres_url(database_url), row_factory=dict_row, autocommit=True)
+    def __init__(self, database_url: str | ConnectionPool, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> None:
+        self._connection = _PostgresConnectionAdapter(database_url, min_size=min_size, max_size=max_size, timeout=timeout)
         self._connection.execute("""
             ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT;
             ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT;

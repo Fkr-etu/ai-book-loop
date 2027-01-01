@@ -70,6 +70,7 @@ def make_worker(store: FakeWorkerStore, issues=None):
     worker.store = store
     worker.settings = SimpleNamespace(database_url="postgresql://test")
     worker.container = SimpleNamespace(
+        pool=None,
         analyze_consistency=lambda: SimpleNamespace(execute=lambda book_id: issues or [])
     )
     return worker
@@ -109,6 +110,7 @@ def test_worker_run_job_records_failure_and_retries(monkeypatch):
     store = FakeWorkerStore(job, AnalysisJobStatus.SUCCEEDED)
     worker = make_worker(store)
     worker.container = SimpleNamespace(
+        pool=None,
         analyze_consistency=lambda: SimpleNamespace(
             execute=lambda _book_id: (_ for _ in ()).throw(RuntimeError("boom"))
         )
@@ -136,6 +138,7 @@ def test_worker_run_job_stops_retrying_at_max_attempts(monkeypatch):
     store = FakeWorkerStore(job, AnalysisJobStatus.SUCCEEDED)
     worker = make_worker(store)
     worker.container = SimpleNamespace(
+        pool=None,
         analyze_consistency=lambda: SimpleNamespace(
             execute=lambda _book_id: (_ for _ in ()).throw(RuntimeError("boom"))
         )

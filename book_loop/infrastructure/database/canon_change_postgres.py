@@ -1,3 +1,5 @@
+from psycopg_pool import ConnectionPool
+
 from book_loop.infrastructure.database.canon_change_repository import CanonChangeRepositoryMixin
 from book_loop.infrastructure.database.canonical_fact_embeddings import CanonicalFactEmbeddingRepositoryMixin
 from book_loop.infrastructure.database.postgres import PostgresBookRepository
@@ -10,9 +12,9 @@ class PostgresCanonChangeRepository(
 ):
     """PostgreSQL repository with Canon change and embedding persistence."""
 
-    def __init__(self, database_url: str) -> None:
-        super().__init__(database_url)
-        self._connection._connection.execute("""
+    def __init__(self, database_url: str | ConnectionPool, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> None:
+        super().__init__(database_url, min_size=min_size, max_size=max_size, timeout=timeout)
+        self._connection.execute("""
             CREATE TABLE IF NOT EXISTS canon_change_proposals (
                 id TEXT PRIMARY KEY,
                 book_id TEXT NOT NULL,

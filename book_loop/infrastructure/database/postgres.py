@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import json
+import threading
 import uuid
+import weakref
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, Iterator
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from book_loop.domain.models import AssertionStatus, BookState, CanonicalFact, Conflict, DocumentChunk, Evidence, ReviewDecision, SceneReview, SourceDocument, SubscriptionPlan, User
 from book_loop.domain.workflow import ChapterWorkflowRun
@@ -19,40 +23,163 @@ def _normalize_postgres_url(database_url: str) -> str:
     return database_url
 
 
+def _reset_pooled_connection(connection: psycopg.Connection) -> None:
+    """Best-effort cleanup of a connection returned to the pool.
+
+    The pool runs this hook on its worker thread at checkin: it rolls back any
+    open transaction and releases session-level advisory locks so state leaked
+    by a failed block cannot leak to a later borrower. The synchronous guarantee
+    for workflow locks comes from PostgresWorkflowRunStore.lock() unlocking in
+    its finally block on the same connection.
+    """
+    try:
+        connection.rollback()
+        connection.execute("SELECT pg_advisory_unlock_all()").fetchone()
+        connection.commit()
+    except Exception:
+        connection.rollback()
+
+
+_OWNED_POOLS: weakref.WeakSet[ConnectionPool] = weakref.WeakSet()
+_OWNED_POOLS_LOCK = threading.Lock()
+
+
+def create_pool(database_url: str, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> ConnectionPool:
+    """Create a bounded pool with clean-session reset on checkin (ADR-0011)."""
+    pool = ConnectionPool(
+        _normalize_postgres_url(database_url),
+        min_size=min_size,
+        max_size=max_size,
+        timeout=timeout,
+        kwargs={"row_factory": dict_row},
+        reset=_reset_pooled_connection,
+    )
+    with _OWNED_POOLS_LOCK:
+        _OWNED_POOLS.add(pool)
+    return pool
+
+
+def close_owned_pools() -> None:
+    """Close every live pool created from a URL (used by the test teardown)."""
+    with _OWNED_POOLS_LOCK:
+        pools = list(_OWNED_POOLS)
+    for pool in pools:
+        pool.close()
+
+
+class _EagerResult:
+    """Materialized statement result.
+
+    Outside a pinned unit of work the borrowed connection returns to the pool
+    as soon as the statement completes, so rows are fetched eagerly; the
+    wrapper keeps the fetchone / fetchall / rowcount contract used by callers.
+    """
+
+    def __init__(self, rows: list[dict[str, Any]], rowcount: int) -> None:
+        self._rows = rows
+        self._rowcount = rowcount
+        self._position = 0
+
+    def fetchone(self) -> dict[str, Any] | None:
+        if self._position >= len(self._rows):
+            return None
+        row = self._rows[self._position]
+        self._position += 1
+        return row
+
+    def fetchall(self) -> list[dict[str, Any]]:
+        remaining = self._rows[self._position:]
+        self._position = len(self._rows)
+        return remaining
+
+    def __iter__(self) -> Iterator[dict[str, Any]]:
+        return iter(self.fetchall())
+
+    @property
+    def rowcount(self) -> int:
+        return self._rowcount
+
+
 class _PostgresConnectionAdapter:
-    def __init__(self, database_url: str) -> None:
-        self._connection = psycopg.connect(_normalize_postgres_url(database_url), row_factory=dict_row, autocommit=True)
-        self._transaction_depth = 0
-    def execute(self, sql: str, params: tuple[Any, ...] = ()):
+    """Pool-backed unit-of-work adapter (ADR-0011).
+
+    Borrows connections from a bounded pool instead of holding one long-lived
+    connection shared by concurrent callers. Outside an explicit unit of work
+    each statement borrows a connection for the statement only (the pool
+    commits on clean exit, preserving the legacy autocommit semantics).
+    transaction() pins one connection for the whole block with connection-local
+    commit/rollback; nested blocks map to native psycopg savepoints. The pinned
+    connection lives in a ContextVar so concurrent threads and tasks never
+    share transaction state.
+    """
+
+    def __init__(self, database_url: str | ConnectionPool, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> None:
+        if isinstance(database_url, ConnectionPool):
+            self._pool = database_url
+            self._owns_pool = False
+        else:
+            if not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
+                raise ValueError("PostgreSQL DATABASE_URL required")
+            self._pool = create_pool(database_url, min_size=min_size, max_size=max_size, timeout=timeout)
+            self._owns_pool = True
+        self._pinned: ContextVar[psycopg.Connection | None] = ContextVar("pinned_connection", default=None)
+
+    @property
+    def pool(self) -> ConnectionPool:
+        return self._pool
+
+    def _execute_on(self, connection: psycopg.Connection, sql: str, params: tuple[Any, ...]):
         sql = sql.replace("?", "%s")
-        if "INSERT INTO workflow_runs" in sql and "ON CONFLICT" not in sql: sql += " ON CONFLICT DO NOTHING"
-        return self._connection.execute(sql, params)
-    def commit(self) -> None:
-        if self._transaction_depth == 0: self._connection.commit()
-    def rollback(self) -> None:
-        if self._transaction_depth == 0: self._connection.rollback()
+        if "INSERT INTO workflow_runs" in sql and "ON CONFLICT" not in sql:
+            sql += " ON CONFLICT DO NOTHING"
+        if params:
+            return connection.execute(sql, params)
+        return connection.execute(sql)
+
+    def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _EagerResult:
+        connection = self._pinned.get()
+        if connection is not None:
+            cursor = self._execute_on(connection, sql, params)
+        else:
+            with self._pool.connection() as borrowed:
+                cursor = self._execute_on(borrowed, sql, params)
+        rows = cursor.fetchall() if cursor.description is not None else []
+        rowcount = cursor.rowcount if cursor.rowcount >= 0 else len(rows)
+        return _EagerResult(rows, rowcount)
+
     @contextmanager
     def transaction(self) -> Iterator[None]:
-        outermost = self._transaction_depth == 0
-        if outermost: self._connection.execute("BEGIN")
-        self._transaction_depth += 1
-        try: yield
-        except Exception:
-            self._transaction_depth -= 1
-            if outermost: self._connection.rollback()
-            raise
-        else:
-            self._transaction_depth -= 1
-            if outermost: self._connection.commit()
-    def close(self) -> None: self._connection.close()
+        pinned = self._pinned.get()
+        if pinned is not None:
+            # Nested unit of work: native savepoint on the same connection.
+            with pinned.transaction():
+                yield
+            return
+        with self._pool.connection() as connection:
+            token = self._pinned.set(connection)
+            try:
+                with connection.transaction():
+                    yield
+            finally:
+                self._pinned.reset(token)
+
+    def commit(self) -> None:
+        """Legacy no-op: each statement commits when its unit of work ends."""
+
+    def rollback(self) -> None:
+        """Legacy no-op: each statement rolls back when its unit of work ends."""
+
+    def close(self) -> None:
+        if self._owns_pool:
+            self._pool.close()
 
 
 class PostgresBookRepository(BookRepositoryMixin):
-    def __init__(self, database_url: str) -> None:
-        if not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
+    def __init__(self, database_url: str | ConnectionPool, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> None:
+        if isinstance(database_url, str) and not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
             raise ValueError("PostgresBookRepository requires a PostgreSQL DATABASE_URL")
-        self._connection = _PostgresConnectionAdapter(database_url)
-        self._connection._connection.execute("""
+        self._connection = _PostgresConnectionAdapter(database_url, min_size=min_size, max_size=max_size, timeout=timeout)
+        self._connection.execute("""
             CREATE TABLE IF NOT EXISTS books (id TEXT PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS chapter_versions (id BIGSERIAL PRIMARY KEY, book_id TEXT NOT NULL, chapter_number INTEGER NOT NULL, version INTEGER NOT NULL, draft TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(book_id, chapter_number, version));
             CREATE TABLE IF NOT EXISTS reviews (id BIGSERIAL PRIMARY KEY, book_id TEXT NOT NULL, chapter_number INTEGER NOT NULL, version INTEGER NOT NULL, score DOUBLE PRECISION NOT NULL, approved BOOLEAN NOT NULL, issues TEXT NOT NULL, suggestions TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -72,11 +199,11 @@ class PostgresBookRepository(BookRepositoryMixin):
             CREATE INDEX IF NOT EXISTS idx_characters_book ON characters(book_id);
             CREATE INDEX IF NOT EXISTS idx_character_relations_book ON character_relations(book_id);
         """)
-        self._connection._connection.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free'")
-        self._connection._connection.execute("ALTER TABLE canonical_facts ADD COLUMN IF NOT EXISTS previous_fact_id TEXT")
-        self._connection._connection.execute("ALTER TABLE book_usage_identities ADD COLUMN IF NOT EXISTS user_id TEXT")
-        self._connection._connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_active_canonical_fact ON canonical_facts(book_id, subject, predicate) WHERE active = TRUE")
-        self._connection._connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_conflict_assertion_pair ON conflicts(left_assertion_id, right_assertion_id)")
+        self._connection.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS plan TEXT NOT NULL DEFAULT 'free'")
+        self._connection.execute("ALTER TABLE canonical_facts ADD COLUMN IF NOT EXISTS previous_fact_id TEXT")
+        self._connection.execute("ALTER TABLE book_usage_identities ADD COLUMN IF NOT EXISTS user_id TEXT")
+        self._connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_active_canonical_fact ON canonical_facts(book_id, subject, predicate) WHERE active = TRUE")
+        self._connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_conflict_assertion_pair ON conflicts(left_assertion_id, right_assertion_id)")
         self._connection.commit()
     def close(self) -> None:
         self._connection.close()
@@ -137,9 +264,9 @@ class PostgresBookRepository(BookRepositoryMixin):
 
 
 class PostgresWorkflowRunStore:
-    def __init__(self, database_url: str):
-        self._connection = _PostgresConnectionAdapter(database_url)
-        self._connection._connection.execute("""CREATE TABLE IF NOT EXISTS workflow_runs (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, chapter_number INTEGER NOT NULL, idempotency_key TEXT NOT NULL, status TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(book_id, chapter_number, idempotency_key))""")
+    def __init__(self, database_url: str | ConnectionPool, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> None:
+        self._connection = _PostgresConnectionAdapter(database_url, min_size=min_size, max_size=max_size, timeout=timeout)
+        self._connection.execute("""CREATE TABLE IF NOT EXISTS workflow_runs (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, chapter_number INTEGER NOT NULL, idempotency_key TEXT NOT NULL, status TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(book_id, chapter_number, idempotency_key))""")
         self._connection.commit()
     def get_or_create(self, *, book_id: str, chapter_number: int, idempotency_key: str) -> ChapterWorkflowRun:
         row = self._connection.execute("SELECT state FROM workflow_runs WHERE book_id = ? AND chapter_number = ? AND idempotency_key = ?", (book_id, chapter_number, idempotency_key)).fetchone()
@@ -160,9 +287,15 @@ class PostgresWorkflowRunStore:
     @contextmanager
     def lock(self, *, book_id: str, chapter_number: int, idempotency_key: str) -> Iterator[None]:
         key = f"chapter-workflow:{book_id}:{chapter_number}:{idempotency_key}"
-        self._connection.execute("SELECT pg_advisory_lock(hashtextextended(?, 0))", (key,)).fetchone()
-        try:
-            yield
-        finally:
-            self._connection.execute("SELECT pg_advisory_unlock(hashtextextended(?, 0))", (key,)).fetchone()
+        # The session-level advisory lock is held on one locally borrowed
+        # connection for the whole block; saves inside the lock keep their
+        # own per-statement borrows (legacy autocommit-equivalent semantics).
+        with self._connection.pool.connection() as connection:
+            connection.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))", (key,)).fetchone()
+            connection.commit()
+            try:
+                yield
+            finally:
+                connection.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (key,)).fetchone()
+                connection.commit()
     def close(self) -> None: self._connection.close()

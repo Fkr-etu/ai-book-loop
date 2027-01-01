@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
+from psycopg_pool import ConnectionPool
+
 from book_loop.domain.analysis_job import AnalysisJob, AnalysisJobStatus
 from book_loop.infrastructure.database.postgres import _PostgresConnectionAdapter
 from book_loop.infrastructure.structured_logging import log_event
@@ -16,8 +18,8 @@ logger = logging.getLogger("book_loop.analysis_jobs")
 class PostgresAnalysisJobStore:
     """Durable queue/lease implementation backed exclusively by PostgreSQL."""
 
-    def __init__(self, database_url: str) -> None:
-        self._connection = _PostgresConnectionAdapter(database_url)
+    def __init__(self, database_url: str | ConnectionPool, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> None:
+        self._connection = _PostgresConnectionAdapter(database_url, min_size=min_size, max_size=max_size, timeout=timeout)
 
     @staticmethod
     def _job_from_row(row: dict[str, Any]) -> AnalysisJob:

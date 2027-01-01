@@ -19,13 +19,5 @@ def test_health_endpoint() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
-    connections = (
-        container.repository._connection._connection,
-        container.billing_repository._connection,
-        container.auth_rate_limiter._connection,
-        container.workflow_store._connection._connection,
-        container.analysis_job_store._connection._connection,
-        container.observability._connection,
-    )
-    assert all(connection.closed for connection in connections)
+    assert container.pool.closed
     container.close()

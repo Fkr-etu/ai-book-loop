@@ -31,7 +31,7 @@ def _book(book_id: str) -> BookState:
 
 
 def _cleanup(repository: PostgresBookRepository, billing: StripeBillingRepository) -> None:
-    connection = repository._connection._connection
+    connection = repository._connection
     connection.execute("DELETE FROM workflow_usage WHERE user_id = %s", (USER_ID,))
     connection.execute("DELETE FROM books WHERE data::jsonb ->> 'owner_id' = %s", (USER_ID,))
     billing._connection.execute("DELETE FROM stripe_webhook_events WHERE event_id LIKE 'evt_pg_stripe_entitlement_%'")

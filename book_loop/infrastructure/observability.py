@@ -5,9 +5,10 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-import psycopg
+from psycopg_pool import ConnectionPool
 
 from book_loop.application.ports.chapter_workflow import ObservabilityEvent
+from book_loop.infrastructure.database.postgres import _PostgresConnectionAdapter
 
 
 logger = logging.getLogger("book_loop.observability")
@@ -16,11 +17,10 @@ logger = logging.getLogger("book_loop.observability")
 class ObservabilityStore:
     """Persist workflow events to PostgreSQL and mirror them to structured logs."""
 
-    def __init__(self, database_url: str) -> None:
-        if not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
+    def __init__(self, database_url: str | ConnectionPool, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> None:
+        if isinstance(database_url, str) and not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://")):
             raise ValueError("ObservabilityStore requires a PostgreSQL DATABASE_URL")
-        url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
-        self._connection = psycopg.connect(url, autocommit=True)
+        self._connection = _PostgresConnectionAdapter(database_url, min_size=min_size, max_size=max_size, timeout=timeout)
         self._connection.execute(
             """
             CREATE TABLE IF NOT EXISTS observability_events (
