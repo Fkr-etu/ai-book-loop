@@ -41,8 +41,9 @@ Stripe webhook endpoint: `POST /api/billing/webhook`.
 
 ## Safety requirements
 
+- Customer, Checkout and Billing Portal creation use Stripe idempotency keys scoped by operation and Book Loop user. The web client retains a key after a failed request so a retry replays the same operation, then rotates it after success so a deliberate new operation can create a new session. Clients may provide an `Idempotency-Key` header; server-side fallbacks keep retries without that header idempotent.
 - Verify the Stripe webhook signature before processing.
-- Store processed event IDs so delivery retries are idempotent.
+- Store processed event IDs so delivery retries are idempotent. Subscription events also persist their Stripe `created` timestamp and ID; an older event is acknowledged and recorded but cannot overwrite a newer entitlement. The event marker and entitlement update remain in one transaction, so processing failures stay retryable.
 - Never trust plan/billing-cycle values from the client as entitlement state; they are only used to select a configured Stripe Price server-side.
 - Keep project ownership independent from billing metadata.
 - Keep capacity enforcement server-side and atomic.

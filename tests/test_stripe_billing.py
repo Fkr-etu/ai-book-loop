@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 import stripe
@@ -20,6 +21,9 @@ class FakeRepository:
     billing_state: dict | None = None
     recorded_events: set[str] | None = None
     fail_event_once: bool = False
+    fail_customer_set_once: bool = False
+    latest_event_created: datetime | None = None
+    latest_event_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.recorded_events is None:
@@ -40,6 +44,9 @@ class FakeRepository:
         }
 
     def set_customer_id(self, user_id: str, customer_id: str) -> None:
+        if self.fail_customer_set_once:
+            self.fail_customer_set_once = False
+            raise RuntimeError("lost local response")
         self.customer_id = customer_id
 
     def record_event(self, event_id: str, event_type: str) -> bool:
@@ -54,6 +61,7 @@ class FakeRepository:
 
     def apply_subscription_event(self, **kwargs) -> bool:
         event_id = kwargs["event_id"]
+        event_created = kwargs["event_created"]
         if self.recorded_events is None:
             self.recorded_events = set()
         if event_id in self.recorded_events:
@@ -62,8 +70,17 @@ class FakeRepository:
             self.fail_event_once = False
             raise RuntimeError("transient database failure")
         self.recorded_events.add(event_id)
+        if self.latest_event_created is not None and (event_created, event_id) <= (
+            self.latest_event_created,
+            self.latest_event_id or "",
+        ):
+            return False
+        self.latest_event_created = event_created
+        self.latest_event_id = event_id
         self.applied = {
-            key: value for key, value in kwargs.items() if key not in {"event_id", "event_type"}
+            key: value
+            for key, value in kwargs.items()
+            if key not in {"event_id", "event_type", "event_created"}
         }
         return True
 
@@ -103,6 +120,117 @@ def test_active_subscription_cannot_start_second_checkout():
             plan=SubscriptionPlan.PRO,
             billing_cycle="monthly",
         )
+
+
+def test_customer_retry_after_lost_local_response_reuses_stripe_customer(monkeypatch):
+    repository = FakeRepository(fail_customer_set_once=True)
+    service = StripeBillingService(settings(), repository)
+    customer_calls: list[str] = []
+    customers: dict[str, SimpleNamespace] = {}
+
+    def create_customer(**kwargs):
+        key = kwargs["idempotency_key"]
+        customer_calls.append(key)
+        if key not in customers:
+            customers[key] = SimpleNamespace(id=f"cus_{len(customers) + 1}")
+        return customers[key]
+
+    monkeypatch.setattr(stripe.Customer, "create", create_customer)
+    monkeypatch.setattr(
+        stripe.checkout.Session,
+        "create",
+        lambda **kwargs: SimpleNamespace(url="https://checkout.stripe.com/session"),
+    )
+
+    with pytest.raises(RuntimeError, match="lost local response"):
+        service.create_checkout_session(
+            user_id="user-1",
+            email="author@example.com",
+            plan=SubscriptionPlan.PRO,
+            billing_cycle="monthly",
+        )
+    url = service.create_checkout_session(
+        user_id="user-1",
+        email="author@example.com",
+        plan=SubscriptionPlan.PRO,
+        billing_cycle="monthly",
+    )
+
+    assert url == "https://checkout.stripe.com/session"
+    assert len(customers) == 1
+    assert len(customer_calls) == 2
+    assert customer_calls[0] == customer_calls[1]
+    assert repository.customer_id == "cus_1"
+
+
+def test_checkout_retries_reuse_session_and_new_intent_uses_new_key(monkeypatch):
+    repository = FakeRepository(customer_id="cus_123")
+    service = StripeBillingService(settings(), repository)
+    checkout_calls: list[str] = []
+    sessions: dict[str, SimpleNamespace] = {}
+
+    def create_session(**kwargs):
+        key = kwargs["idempotency_key"]
+        checkout_calls.append(key)
+        if key not in sessions:
+            sessions[key] = SimpleNamespace(
+                url=f"https://checkout.stripe.com/session-{len(sessions) + 1}"
+            )
+        return sessions[key]
+
+    monkeypatch.setattr(stripe.checkout.Session, "create", create_session)
+
+    first = service.create_checkout_session(
+        user_id="user-1",
+        email="author@example.com",
+        plan=SubscriptionPlan.PRO,
+        billing_cycle="monthly",
+    )
+    retry = service.create_checkout_session(
+        user_id="user-1",
+        email="author@example.com",
+        plan=SubscriptionPlan.PRO,
+        billing_cycle="monthly",
+    )
+    new_intent = service.create_checkout_session(
+        user_id="user-1",
+        email="author@example.com",
+        plan=SubscriptionPlan.PRO,
+        billing_cycle="monthly",
+        idempotency_key="new-intent",
+    )
+
+    assert retry == first
+    assert new_intent != first
+    assert len(sessions) == 2
+    assert checkout_calls[0] == checkout_calls[1]
+    assert checkout_calls[2] != checkout_calls[0]
+
+
+def test_portal_retries_reuse_session_and_new_intent_uses_new_key(monkeypatch):
+    repository = FakeRepository(customer_id="cus_123")
+    service = StripeBillingService(settings(), repository)
+    portal_calls: list[str] = []
+    sessions: dict[str, SimpleNamespace] = {}
+
+    def create_session(**kwargs):
+        key = kwargs["idempotency_key"]
+        portal_calls.append(key)
+        if key not in sessions:
+            sessions[key] = SimpleNamespace(url=f"https://billing.stripe.com/session-{len(sessions) + 1}")
+        return sessions[key]
+
+    monkeypatch.setattr(stripe.billing_portal.Session, "create", create_session)
+
+    first = service.create_portal_session(user_id="user-1")
+    retry = service.create_portal_session(user_id="user-1")
+    new_intent = service.create_portal_session(user_id="user-1", idempotency_key="new-intent")
+
+    assert retry == first
+    assert new_intent != first
+    assert len(sessions) == 2
+    assert portal_calls[0] == portal_calls[1]
+    assert portal_calls[2] != portal_calls[0]
 
 
 def test_billing_state_hides_stripe_identifiers():
@@ -198,6 +326,7 @@ def test_webhook_is_idempotent(monkeypatch):
     event = {
         "id": "evt_123",
         "type": "customer.subscription.updated",
+        "created": 1_800_000_000,
         "data": {"object": subscription_payload()},
     }
     monkeypatch.setattr(stripe.Webhook, "construct_event", lambda *args, **kwargs: event)
@@ -210,12 +339,44 @@ def test_webhook_is_idempotent(monkeypatch):
     assert repository.applied is first_application
 
 
+def test_out_of_order_webhook_cannot_replace_newer_entitlement(monkeypatch):
+    repository = FakeRepository()
+    service = StripeBillingService(settings(), repository)
+    events = [
+        {
+            "id": "evt_newer",
+            "type": "customer.subscription.updated",
+            "created": 1_800_000_200,
+            "data": {"object": subscription_payload(status="active")},
+        },
+        {
+            "id": "evt_older",
+            "type": "customer.subscription.deleted",
+            "created": 1_800_000_100,
+            "data": {"object": subscription_payload(status="canceled")},
+        },
+    ]
+    monkeypatch.setattr(stripe.Webhook, "construct_event", lambda *args, **kwargs: events.pop(0))
+
+    service.handle_webhook(b"newer", "valid-signature")
+    newer_application = repository.applied
+    service.handle_webhook(b"older", "valid-signature")
+
+    assert repository.recorded_events == {"evt_newer", "evt_older"}
+    assert repository.applied is newer_application
+    assert repository.applied is not None
+    assert repository.applied["plan"] is SubscriptionPlan.PRO
+    assert repository.applied["status"] == "active"
+    assert repository.latest_event_id == "evt_newer"
+
+
 def test_webhook_processing_failure_is_retryable(monkeypatch):
     repository = FakeRepository(fail_event_once=True)
     service = StripeBillingService(settings(), repository)
     event = {
         "id": "evt_retry",
         "type": "customer.subscription.updated",
+        "created": 1_800_000_000,
         "data": {"object": subscription_payload()},
     }
     monkeypatch.setattr(stripe.Webhook, "construct_event", lambda *args, **kwargs: event)
@@ -239,6 +400,7 @@ def test_checkout_completed_retrieves_subscription_and_applies_it(monkeypatch):
     event = {
         "id": "evt_checkout",
         "type": "checkout.session.completed",
+        "created": 1_800_000_000,
         "data": {"object": {"customer": "cus_123", "subscription": "sub_123"}},
     }
     monkeypatch.setattr(stripe.Webhook, "construct_event", lambda *args, **kwargs: event)

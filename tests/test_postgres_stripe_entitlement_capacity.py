@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 
 import pytest
 
@@ -63,6 +64,7 @@ def test_postgres_stripe_events_drive_project_entitlements() -> None:
         assert billing.apply_subscription_event(
             event_id="evt_pg_stripe_entitlement_creator",
             event_type="customer.subscription.updated",
+            event_created=datetime(2027, 1, 1, tzinfo=timezone.utc),
             customer_id=CUSTOMER_ID,
             subscription_id="sub_pg_creator",
             status="active",
@@ -79,6 +81,7 @@ def test_postgres_stripe_events_drive_project_entitlements() -> None:
         assert billing.apply_subscription_event(
             event_id="evt_pg_stripe_entitlement_pro",
             event_type="customer.subscription.updated",
+            event_created=datetime(2027, 1, 2, tzinfo=timezone.utc),
             customer_id=CUSTOMER_ID,
             subscription_id="sub_pg_pro",
             status="active",
@@ -97,6 +100,7 @@ def test_postgres_stripe_events_drive_project_entitlements() -> None:
         assert billing.apply_subscription_event(
             event_id="evt_pg_stripe_entitlement_canceled",
             event_type="customer.subscription.deleted",
+            event_created=datetime(2027, 1, 3, tzinfo=timezone.utc),
             customer_id=CUSTOMER_ID,
             subscription_id="sub_pg_pro",
             status="canceled",

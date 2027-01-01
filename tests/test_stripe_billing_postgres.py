@@ -56,6 +56,7 @@ def test_postgres_stripe_entitlement_lifecycle_and_idempotency() -> None:
         assert repository.apply_subscription_event(
             event_id="evt_pg_billing_creator",
             event_type="customer.subscription.created",
+            event_created=datetime(2027, 1, 1, tzinfo=timezone.utc),
             customer_id=CUSTOMER_ID,
             subscription_id="sub_pg_creator",
             status="active",
@@ -72,6 +73,7 @@ def test_postgres_stripe_entitlement_lifecycle_and_idempotency() -> None:
         assert not repository.apply_subscription_event(
             event_id="evt_pg_billing_creator",
             event_type="customer.subscription.created",
+            event_created=datetime(2027, 1, 1, tzinfo=timezone.utc),
             customer_id=CUSTOMER_ID,
             subscription_id="sub_pg_creator",
             status="active",
@@ -84,6 +86,7 @@ def test_postgres_stripe_entitlement_lifecycle_and_idempotency() -> None:
         assert repository.apply_subscription_event(
             event_id="evt_pg_billing_upgrade",
             event_type="customer.subscription.updated",
+            event_created=datetime(2027, 1, 2, tzinfo=timezone.utc),
             customer_id=CUSTOMER_ID,
             subscription_id="sub_pg_pro",
             status="active",
@@ -99,6 +102,7 @@ def test_postgres_stripe_entitlement_lifecycle_and_idempotency() -> None:
         assert repository.apply_subscription_event(
             event_id="evt_pg_billing_deleted",
             event_type="customer.subscription.deleted",
+            event_created=datetime(2027, 1, 3, tzinfo=timezone.utc),
             customer_id=CUSTOMER_ID,
             subscription_id="sub_pg_pro",
             status="canceled",
@@ -114,6 +118,49 @@ def test_postgres_stripe_entitlement_lifecycle_and_idempotency() -> None:
         _cleanup(repository)
 
 
+def test_postgres_stale_webhook_is_recorded_without_replacing_newer_state() -> None:
+    repository = _repository()
+    try:
+        _prepare_user(repository)
+        period_end = datetime(2027, 2, 1, tzinfo=timezone.utc)
+        assert repository.apply_subscription_event(
+            event_id="evt_pg_billing_newer",
+            event_type="customer.subscription.updated",
+            event_created=datetime(2027, 1, 2, tzinfo=timezone.utc),
+            customer_id=CUSTOMER_ID,
+            subscription_id="sub_pg_pro",
+            status="active",
+            plan=SubscriptionPlan.PRO,
+            current_period_end=period_end,
+            cancel_at_period_end=False,
+        )
+
+        assert not repository.apply_subscription_event(
+            event_id="evt_pg_billing_older",
+            event_type="customer.subscription.deleted",
+            event_created=datetime(2027, 1, 1, tzinfo=timezone.utc),
+            customer_id=CUSTOMER_ID,
+            subscription_id="sub_pg_pro",
+            status="canceled",
+            plan=SubscriptionPlan.FREE,
+            current_period_end=None,
+            cancel_at_period_end=False,
+        )
+
+        state = _state(repository)
+        assert state["plan"] == "pro"
+        assert state["subscription_status"] == "active"
+        assert state["subscription_current_period_end"] == period_end
+        assert repository._connection.execute(
+            "SELECT event_id FROM stripe_webhook_events WHERE event_id LIKE 'evt_pg_billing_%' ORDER BY event_id"
+        ).fetchall() == [
+            {"event_id": "evt_pg_billing_newer"},
+            {"event_id": "evt_pg_billing_older"},
+        ]
+    finally:
+        _cleanup(repository)
+
+
 def test_postgres_stripe_entitlement_failure_rolls_back_event_marker() -> None:
     repository = _repository()
     event_id = "evt_pg_billing_rollback"
@@ -124,6 +171,7 @@ def test_postgres_stripe_entitlement_failure_rolls_back_event_marker() -> None:
             repository.apply_subscription_event(
                 event_id=event_id,
                 event_type="customer.subscription.updated",
+                event_created=datetime(2027, 1, 1, tzinfo=timezone.utc),
                 customer_id="cus_unknown",
                 subscription_id="sub_pg_unknown",
                 status="active",
@@ -139,6 +187,7 @@ def test_postgres_stripe_entitlement_failure_rolls_back_event_marker() -> None:
         assert repository.apply_subscription_event(
             event_id=event_id,
             event_type="customer.subscription.updated",
+            event_created=datetime(2027, 1, 1, tzinfo=timezone.utc),
             customer_id=CUSTOMER_ID,
             subscription_id="sub_pg_retry",
             status="active",

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel
 from starlette.responses import Response
 
@@ -29,7 +29,11 @@ def get_billing_state(request: Request) -> dict:
 
 
 @router.post("/checkout")
-def create_checkout(request: Request, payload: CheckoutRequest) -> dict[str, str]:
+def create_checkout(
+    request: Request,
+    payload: CheckoutRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> dict[str, str]:
     current_user = get_current_user(request)
     container = request.app.state.container
     try:
@@ -38,6 +42,7 @@ def create_checkout(request: Request, payload: CheckoutRequest) -> dict[str, str
             email=current_user.email,
             plan=SubscriptionPlan(payload.plan),
             billing_cycle=payload.billing_cycle,
+            idempotency_key=idempotency_key,
         )
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -45,11 +50,16 @@ def create_checkout(request: Request, payload: CheckoutRequest) -> dict[str, str
 
 
 @router.post("/portal")
-def create_portal(request: Request) -> dict[str, str]:
+def create_portal(
+    request: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> dict[str, str]:
     current_user = get_current_user(request)
     container = request.app.state.container
     try:
-        url = container.billing.create_portal_session(user_id=current_user.id)
+        url = container.billing.create_portal_session(
+            user_id=current_user.id, idempotency_key=idempotency_key
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"url": url}
