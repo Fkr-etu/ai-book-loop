@@ -5,7 +5,7 @@ import hashlib
 import pytest
 
 from book_loop.application.use_cases.ingest_document import IngestDocument
-from book_loop.domain.models import DocumentChunk, ExtractedAssertion, SourceDocument
+from book_loop.domain.models import Assertion, DocumentChunk, Evidence, ExtractedAssertion, SourceDocument
 from book_loop.infrastructure.llm.assertion_extractor import ExtractedAssertionDraft, ExtractedAssertions, LLMAssertionExtractor
 
 
@@ -135,6 +135,84 @@ def test_existing_source_without_chunker_version_uses_legacy_boundaries() -> Non
 
     assert result.source_document.metadata == {}
     assert all(exchange not in chunk.content for chunk in result.chunks)
+
+
+def test_legacy_reprocessing_preserves_chunk_ids_and_assertion_associations() -> None:
+    content, _ = _dialogue_content()
+    source = SourceDocument(
+        id="legacy-source",
+        book_id="book-1",
+        name="legacy",
+        source_type="text",
+        content=content,
+        content_hash="a" * 64,
+        metadata={},
+    )
+    expected_chunks = [
+        ("da7dc506-50eb-543f-8025-af2dce659743", 0, 58, 0),
+        ("b8763753-652e-5b4d-a66e-ae89795320cf", 60, 117, 1),
+    ]
+    repository = FakeRepository()
+    repository.sources.append(source)
+    persisted_assertions = []
+    persisted_evidence = []
+
+    for chunk_id, start_offset, end_offset, sequence in expected_chunks:
+        chunk = DocumentChunk(
+            id=chunk_id,
+            source_document_id=source.id,
+            content=content[start_offset:end_offset].strip(),
+            sequence=sequence,
+            start_offset=start_offset,
+            end_offset=end_offset,
+        )
+        repository.chunks.append(chunk)
+        assertion = Assertion(
+            id=f"legacy-assertion-{sequence}",
+            source_document_id=source.id,
+            chunk_id=chunk.id,
+            statement=chunk.content,
+            subject="Legacy",
+            predicate="sequence",
+            object=str(sequence),
+            confidence=1.0,
+            evidence_id=f"legacy-evidence-{sequence}",
+        )
+        evidence = Evidence(
+            id=f"legacy-evidence-{sequence}",
+            assertion_id=assertion.id,
+            source_document_id=source.id,
+            chunk_id=chunk.id,
+            start_offset=start_offset,
+            end_offset=end_offset,
+            excerpt=chunk.content,
+        )
+        repository.save_assertion(assertion)
+        repository.save_evidence(evidence)
+        persisted_assertions.append(assertion)
+        persisted_evidence.append(evidence)
+
+    extractor = FakeExtractor()
+    result = IngestDocument(
+        repository=repository,
+        extractor=extractor,
+        chunk_size=60,
+    ).process_by_hash(book_id="book-1", content_hash="a" * 64)
+
+    assert [
+        (chunk.id, chunk.start_offset, chunk.end_offset, chunk.sequence)
+        for chunk in result.chunks
+    ] == expected_chunks
+    assert {
+        (assertion.id, assertion.chunk_id, assertion.evidence_id)
+        for assertion in result.assertions
+    } == {
+        (assertion.id, assertion.chunk_id, assertion.evidence_id)
+        for assertion in persisted_assertions
+    }
+    assert repository.assertions == persisted_assertions
+    assert repository.evidence == persisted_evidence
+    assert extractor.calls == 0
 
 
 def test_llm_assertion_extractor_derives_provenance_from_source():

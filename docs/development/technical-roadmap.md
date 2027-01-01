@@ -73,9 +73,9 @@ Eliminate shared transaction state between FastAPI threads and worker threads wh
 
 - [x] Concurrent rollback in one thread cannot poison or commit another thread's transaction.
 - [x] Nested transactions and lock release on exceptions have focused tests.
-- [ ] A load test at the configured Cloud Run concurrency stays below the pool and server limits, with no `too many clients` error.
+- [x] A load test at the configured Cloud Run concurrency stays below the pool and server limits, with no `too many clients` error.
 - [x] Worker and heartbeat shutdown leave no application-owned connection open.
-- [ ] Legacy source reprocessing keeps its previous chunk IDs and assertion associations.
+- [x] Legacy source reprocessing keeps its previous chunk IDs and assertion associations.
 - [x] Pool wait time, active connections and timeouts are visible in a dashboard or structured metrics.
 
 ## T1 — Application security and billing reliability
