@@ -6,6 +6,7 @@ The session design and its migration constraints are recorded in [ADR-0013](../a
 - Browser sessions use an HttpOnly cookie. `auth_cookie_secure` must be enabled behind HTTPS in production.
 - `AUTH_SESSION_TTL_SECONDS` controls both database expiration and cookie `Max-Age`; its default is 604800 seconds (seven days). Expired, unknown and revoked tokens receive a generic 401 response.
 - Logout revokes the presented server-side session before deleting the cookie. A copied cookie or Bearer token fails after revocation; other independent sessions remain valid.
+- `POST /api/auth/change-password` verifies the current password, then updates the hash and revokes every session for the user in one transaction. The current cookie is deleted and all copied sessions fail; subsequent login requires the new password. A revocation failure rolls back the password update.
 - Bearer tokens remain accepted for API clients, while browser clients should use the HttpOnly session cookie. Legacy JWTs are no longer accepted.
 - Every authentication loads the current user and plan from PostgreSQL. Authorization data is not copied into session tokens.
 - CORS origins are explicit and credentialed requests are supported only from configured origins. The existing origin check protects cookie-authenticated mutations when secure cookies are enabled.

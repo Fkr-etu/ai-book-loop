@@ -99,3 +99,6 @@ class OpaqueTokenService:
     def revoke(self, token: str) -> None:
         if token:
             self.repository.revoke_auth_session(_token_hash(token), revoked_at=self.clock())
+
+    def revoke_all_for_user(self, user_id: str) -> None:
+        self.repository.revoke_all_auth_sessions(user_id, revoked_at=self.clock())

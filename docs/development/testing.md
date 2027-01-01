@@ -61,7 +61,11 @@ The FastAPI lifespan closes its `Container`, which closes all six PostgreSQL-bac
 
 `tests/test_auth_sessions.py` covers hash-only persistence, unique opaque tokens, the exact expiration boundary, idempotent revocation, copied cookie and Bearer replay after logout, independent sessions, current-plan reloads and rejection of correctly signed legacy JWTs. Run it with the isolated PostgreSQL test database: `pytest tests/test_auth_sessions.py`.
 
-The real-API Playwright spec `web/tests/auth-session.spec.ts` also copies the session cookie into a second browser context and proves that the copy receives 401 after logout. Apply `alembic upgrade head` before running either integration path.
+`tests/test_password_change.py` covers revoke-all across independent sessions, old/new password login, wrong-current and weak-new rejection, and a forced revocation failure proving that both the hash update and revocation roll back. Run it with `pytest tests/test_password_change.py`.
+
+The real-API Playwright spec `web/tests/auth-session.spec.ts` also copies the session cookie into a second browser context and proves that the copy receives 401 after logout, then verifies that a password change revokes two independent browser sessions. Apply `alembic upgrade head` before running either integration path.
+
+The real-API CI job sets `AUTH_LOGIN_RATE_LIMIT`, `AUTH_LOGIN_IP_RATE_LIMIT` and `AUTH_REGISTER_RATE_LIMIT` to 100 because every journey shares one client IP and would otherwise consume the production default quota across specs. This is test-only isolation; `tests/test_auth_security.py` retains the focused low-limit throttling assertions and production configuration is unchanged.
 
 ## Source-grounded story benchmark
 

@@ -146,6 +146,9 @@ jobs:
       LLM_PROVIDER: fake
       GEMINI_API_KEY: ""
       AUTH_SECRET_KEY: "book-loop-e2e-test-secret"
+      AUTH_LOGIN_RATE_LIMIT: "100"
+      AUTH_LOGIN_IP_RATE_LIMIT: "100"
+      AUTH_REGISTER_RATE_LIMIT: "100"
       NEXT_PUBLIC_USE_REAL_API: "true"
       NEXT_PUBLIC_API_URL: "http://localhost:8000"
       EXPECT_REAL_API_E2E: "true"
