@@ -1,7 +1,10 @@
 # Technical Roadmap — January 2027
 
-- **Status:** planning; unchecked items are not implemented capabilities.
+- **Status:** in progress; T0 and T1 are complete, T2 is in progress, and unchecked items are not implemented capabilities.
 - **Baseline:** `main` at `2ab1b68` and the January 2027 technical audit.
+- **Reconciliation baseline:** `main` at `cee4c82`, before this documentation PR; it includes PR #291 (VPS/Caddy and Mistral cost routing) and PR #292 (SDK retry ownership).
+- **Hosting target:** the merged Docker Compose/Caddy stack on a low-cost VPS, with Oracle free tier as the intended target. Legacy GCP/Cloud Run material remains rollback history and must be reviewed before reuse.
+- **Next session:** reconcile the provider/hosting documents and close the E2E P0 criteria, then continue T2 with operation idempotency and telemetry before any automatic backoff.
 - **Product sequencing:** [Product Roadmap](../product/roadmap.md) remains authoritative for product validation and market expansion.
 - **Live providers:** no real-provider call is authorized by this document. Each live experiment requires a named provider, model and maximum budget.
 
@@ -28,12 +31,12 @@ Priorities express dependency order, not calendar commitments.
 | E2E | P0 | Trustworthy real-API Playwright CI | Workflow and test correction only; no ADR or live provider |
 | T0 | P0 | Isolated transactions and bounded PostgreSQL connections | [ADR-0011](../architecture/decisions/0011-postgresql-connection-ownership.md) — Accepted |
 | T1 | P0 | Application security, sessions and billing reliability | [ADR-0013](../architecture/decisions/0013-opaque-revocable-server-side-sessions.md) — Accepted; ADR-006 remains valid |
-| T2 | P0 | Selective, observable and idempotent LLM reliability | ADR-0002 remains valid; new ADR if a managed router is adopted |
+| T2 | P0 | Selective, observable and idempotent LLM reliability | ADR-0002 remains valid; idempotency precedes backoff; new ADR if a managed router is adopted |
 | T3 | P1 | Stable narrative entity identity | [ADR-0012](../architecture/decisions/0012-narrative-entity-identity.md) — Proposed, accept after design spike |
 | T4 | P1 | Measurable retrieval and chunking improvements | ADR-0010 remains valid; new ADR/version for incompatible changes |
 | T5 | P1 | End-to-end telemetry and contamination-aware evaluation | Live-pilot budget and human reference approval |
 | T6 | P2 | Durable workflow and queue simplification | Parity spike; supersede ADR-0003 or ADR-0009 only if replaced |
-| T7 | P2 | Frontend and GCP maturity | Page-level and deployment evidence; no global migration by default |
+| T7 | P2 | Frontend and hosting maturity | Oracle VPS/Caddy hosting ADR and page-level evidence; no global migration by default |
 
 ## Immediate E2E correction — trustworthy real-API CI
 
@@ -53,6 +56,8 @@ Restore the real-API Playwright job as a reliable CI gate. The January 2027 audi
 - [ ] Every real-API spec executes in the real-API job; no required spec exists only as a zero-cost skip.
 - [ ] Registration and author journeys pass against the current UI using stable selectors.
 - [ ] Normal CI still makes no live-provider call.
+
+All four E2E criteria remain open at the reconciliation baseline. Schedule them before further T2 retry implementation so later reliability work has a trustworthy CI gate.
 
 ## T0 — PostgreSQL connection and transaction ownership
 
@@ -109,6 +114,13 @@ The documentation PR is accepted as complete by the product owner. The local cur
 ### What
 
 Prevent duplicate or hidden model calls while preserving the provider-independent port and fake-based tests.
+
+### Current progress
+
+- PR #290 is merged: provider failures have shared categories, fallback is limited to retryable errors, and `LLMSchemaError` preserves the structured-output `ValueError` contract.
+- PR #292 is merged: Gemini SDK retries are disabled with `attempts=1`, the router performs no in-place retry, and an initial provider capability matrix exists.
+- PR #291 is merged: current defaults route writer/corrector to Gemini 3.5 Flash, cheap tasks to Mistral Small and review/grill to Mistral Large through the OpenAI-compatible adapter. Capability tests and the LiteLLM comparison must use this cost/routing baseline.
+- Documentation follow-up remains open: `docs/architecture/llm-router.md` still shows Gemini 3.6 examples and omits Mistral from its supported adapters and capability matrix. Reconcile it with `Settings` before treating the matrix as the current contract.
 
 ### How
 
@@ -211,31 +223,34 @@ Reduce custom durability code only where a managed or standard implementation pr
 - [ ] Dead-letter and poison-message handling is observable.
 - [ ] Any replacement has an ADR, migration plan and rollback test.
 
-## T7 — Frontend and GCP maturity
+## T7 — Frontend and hosting maturity
 
 ### What
 
-Mature the delivery platform without global frontend or infrastructure migrations.
+Mature the delivery platform without global frontend or infrastructure migrations. The current merged stack is Docker Compose with Caddy on a VPS, with Oracle free tier as the intended target; legacy GCP remains a rollback path until the migration is proven.
 
 ### How
 
 1. Evaluate Cache Components only on public, cacheable pages; authenticated and Canon-authoritative pages remain dynamic by default.
-2. Spike the Cloud SQL Python connector with IAM and private connectivity, and document when it improves on the current connection path.
-3. Add SBOM generation, image provenance/signing and a pragmatic SLSA level based on deployment risk.
-4. Exercise secret rotation, migration rollback and worker shutdown in a deployment drill.
+2. Record the Oracle VPS/Caddy target, legacy GCP rollback boundary and required proxy/secret controls in a hosting ADR; reconcile the deployment guides and runbooks with `docker-compose.yml`.
+3. Evaluate the database connection path for the target host, including the Cloud SQL Python connector only if GCP remains, and document security, latency and operational trade-offs.
+4. Add SBOM generation, image provenance/signing and a pragmatic SLSA level based on deployment risk.
+5. Exercise secret rotation, migration rollback and worker shutdown in a deployment drill on the target host.
 
 ### Exit criteria
 
 - [ ] Cache behavior is correct for public pages and never serves private/Canon data across users.
-- [ ] The Cloud SQL connector decision records security, latency and operational trade-offs.
+- [ ] The target hosting and legacy rollback decision is recorded in an ADR and the deployment documentation matches the merged stack.
+- [ ] The target database connectivity decision records security, latency and operational trade-offs.
 - [ ] CI produces an SBOM and the release runbook covers image verification and rollback.
-- [ ] Rotation, migration rollback and shutdown drills have recorded results.
+- [ ] Rotation, migration rollback and shutdown drills have recorded results on the target host.
 
 ## ADR maintenance
 
 | ADR | Roadmap action |
 |---|---|
-| ADR-0002 — Configurable LLM Provider | Remains valid. Create a new ADR only if a managed router changes the boundary. |
+| ADR-0002 — Configurable LLM Provider | Remains valid. PR #291 adds Mistral through the existing port; create a new ADR only if a managed router changes the boundary. |
+| Hosting target | New ADR required in T7 for Oracle VPS/Caddy, the legacy GCP rollback boundary, proxy trust and secret controls. |
 | ADR-0003 — Workflow Orchestration | Remains valid unless `PostgresSaver` or another orchestrator replaces the current path. |
 | ADR-0006 — Stripe Billing Boundary | Remains valid; idempotency keys are implementation hardening, not a new billing boundary. |
 | ADR-0009 — PostgreSQL Analysis Jobs | Remains valid unless PGMQ, Cloud Tasks or another queue replaces it. |
