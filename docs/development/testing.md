@@ -51,6 +51,12 @@ Duplicate execution is serialized by the configured `WorkflowRunStore` lock. Pos
 
 The FastAPI lifespan closes its `Container`, which closes all six PostgreSQL-backed resources. Tests also track every connection opened through `psycopg.connect` and close them after each test, including connections from directly constructed repositories and partially initialized containers. Use `with TestClient(create_app(container)) as client:` when a test needs to verify shutdown behavior explicitly.
 
+## PostgreSQL load and legacy reprocessing
+
+`tests/test_postgres_load.py` reads the API and worker concurrency from `cloudbuild.yaml`, adds one concurrent worker heartbeat connection, and holds that many transactions open simultaneously. It asserts the pool maximum, PostgreSQL `max_connections` headroom, zero waiting requests and zero acquisition timeouts while the connections are held. Run it with a PostgreSQL `DATABASE_URL` using `uv run --extra dev pytest tests/test_postgres_load.py`.
+
+`tests/test_ingestion.py::test_legacy_reprocessing_preserves_chunk_ids_and_assertion_associations` seeds a source without `chunker_version`, its legacy chunks and their persisted assertions/evidence. Reprocessing must retain the exact chunk IDs and assertion/evidence associations without calling the extractor again. Run the focused regression with `uv run --extra dev pytest tests/test_ingestion.py`.
+
 ## Source-grounded story benchmark
 
 The _La Parure_ fixture separates deterministic harness validation from opt-in real-provider quality evaluation. Run the fake-provider harness with `uv run --no-sync pytest tests/test_ingestion.py tests/test_la_parure_benchmark.py`. Human reference review and explicit budget approval are required before any live pilot; see [La Parure story benchmark](../benchmarks/la-parure.md).

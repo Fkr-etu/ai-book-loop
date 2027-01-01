@@ -48,11 +48,18 @@ test.describe("Book Loop — first chapter writing", () => {
     await page.goto(`/studio/chapters?bookId=${bookId}`);
     await expect(page.getByRole("button", { name: /Version 1/ })).toBeVisible({ timeout: 10_000 });
     const editor = page.getByRole("textbox", { name: "Contenu du chapitre" });
-    await editor.fill("Maya ouvre le registre et comprend que quelqu'un a réécrit son passé.");
+    const draft = "Maya ouvre le registre et comprend que quelqu'un a réécrit son passé.";
+    await editor.fill(draft);
+    const saveResponsePromise = page.waitForResponse(
+      (response) => response.url().includes("/api/books/") && response.url().endsWith("/versions") && response.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Enregistrer" }).click();
+    const saveResponse = await saveResponsePromise;
+    expect(saveResponse.ok(), `POST /versions returned ${saveResponse.status()}`).toBeTruthy();
+    expect(saveResponse.request().postDataJSON()).toEqual({ draft });
     await expect(page.getByRole("button", { name: /Version 2/ })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("textbox", { name: "Contenu du chapitre" })).toHaveValue("Maya ouvre le registre et comprend que quelqu'un a réécrit son passé.");
+    await expect(page.getByRole("textbox", { name: "Contenu du chapitre" })).toHaveValue(draft);
 
     await page.goto(`/studio/characters?bookId=${encodeURIComponent(bookId!)}`);
     await expect(page.getByText("Maya", { exact: true })).toBeVisible();
