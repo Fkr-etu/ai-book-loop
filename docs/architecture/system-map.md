@@ -178,7 +178,7 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 ### Security
 
 - `docs/security/authentication.md` — current authentication and authorization behavior
-- `docs/architecture/decisions/0013-opaque-revocable-server-side-sessions.md` — Proposed T1 session decision; implementation is gated on acceptance
+- `docs/architecture/decisions/0013-opaque-revocable-server-side-sessions.md` — Accepted T1 session decision and revocation contract
 
 ### Frontend
 

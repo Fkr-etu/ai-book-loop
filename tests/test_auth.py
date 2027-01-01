@@ -9,7 +9,7 @@ from book_loop.infrastructure.config import Settings
 from book_loop.infrastructure.container import Container
 from book_loop.infrastructure.database.postgres import PostgresBookRepository
 from book_loop.domain.models import User
-from book_loop.infrastructure.auth import COOKIE_NAME, create_access_token, decode_access_token, hash_password, verify_password
+from book_loop.infrastructure.auth import COOKIE_NAME, hash_password, verify_password
 
 TEST_SECRET = "test-secret-key-for-auth"
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://book_loop:book_loop@localhost:5432/book_loop_test")
@@ -22,15 +22,6 @@ def test_password_hashing():
     assert hashed != pwd
     assert verify_password(pwd, hashed) is True
     assert verify_password("WrongPassword", hashed) is False
-
-
-def test_jwt_token():
-    user = User(id="usr-1", email="test@example.com", password_hash="dummy", name="Test User")
-    token = create_access_token(user, secret_key=TEST_SECRET)
-    decoded = decode_access_token(token, secret_key=TEST_SECRET)
-    assert decoded is not None
-    assert decoded["sub"] == "usr-1"
-    assert "email" not in decoded
 
 
 def test_user_repository_crud():

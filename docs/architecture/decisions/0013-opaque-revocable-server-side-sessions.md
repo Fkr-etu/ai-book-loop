@@ -1,6 +1,6 @@
 # ADR-0013: Opaque Revocable Server-Side Sessions
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-01
 
 ## Context
@@ -21,7 +21,7 @@ T1 requires logout, password change and privilege changes to have explicit sessi
 
 A revocable JWT becomes preferable only if multiple services must verify portable tokens offline or external API clients require JWT standard claims. Either need would justify a new ADR rather than silently adding claims to the current token.
 
-## Proposed decision
+## Decision
 
 Use opaque, revocable server-side sessions for both browser cookies and Bearer clients.
 
@@ -86,13 +86,11 @@ While a token is active, its legitimate holder and a thief present the same bear
 - The cutover forces one reauthentication and needs a carefully controlled rollback.
 - Active-token theft is not detectable merely because the same opaque token is replayed.
 
-## Acceptance criteria for moving to Accepted
+## Implementation acceptance criteria
 
-- Review approves the opaque-session choice, one-time reauthentication and rollback constraints.
-- The implementation plan retains the existing application ports, user lookup, cookie/Bearer boundary and ADR-0011 pool ownership.
-- Focused tests are planned for random token issuance, hash-only persistence, expiration, malformed tokens, logout replay with a copied token, password-change revoke-all, privilege refresh and idempotent revocation.
-- Migration tests cover upgrade/downgrade and the explicit legacy-JWT cutover.
-
-No session implementation may start while this ADR is Proposed.
+- Review approved the opaque-session choice, one-time reauthentication and rollback constraints through PR #283.
+- The implementation retains the existing application ports, user lookup, cookie/Bearer boundary and ADR-0011 pool ownership.
+- Focused tests must cover random token issuance, hash-only persistence, expiration, malformed tokens, logout replay with a copied token, password-change revoke-all, privilege refresh and idempotent revocation.
+- Migration verification must cover upgrade/downgrade and the explicit legacy-JWT cutover.
 
 References: [OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), [ADR-0011](./0011-postgresql-connection-ownership.md), [T1 Technical Roadmap](../../development/technical-roadmap.md).

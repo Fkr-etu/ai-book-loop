@@ -47,3 +47,13 @@ def test_production_requires_strong_auth_secret():
             auth_secret_key="too-short",
             auth_cookie_secure=True,
         )
+
+
+def test_auth_session_ttl_is_configurable():
+    settings = Settings(auth_session_ttl_seconds=3600)
+    assert settings.auth_session_ttl_seconds == 3600
+
+
+def test_auth_session_ttl_must_be_positive():
+    with pytest.raises(ValidationError, match="AUTH_SESSION_TTL_SECONDS"):
+        Settings(auth_session_ttl_seconds=0)

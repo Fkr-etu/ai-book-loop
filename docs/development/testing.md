@@ -57,6 +57,12 @@ The FastAPI lifespan closes its `Container`, which closes all six PostgreSQL-bac
 
 `tests/test_ingestion.py::test_legacy_reprocessing_preserves_chunk_ids_and_assertion_associations` seeds a source without `chunker_version`, its legacy chunks and their persisted assertions/evidence. Reprocessing must retain the exact chunk IDs and assertion/evidence associations without calling the extractor again. Run the focused regression with `uv run --extra dev pytest tests/test_ingestion.py`.
 
+## Authentication session regressions
+
+`tests/test_auth_sessions.py` covers hash-only persistence, unique opaque tokens, the exact expiration boundary, idempotent revocation, copied cookie and Bearer replay after logout, independent sessions, current-plan reloads and rejection of correctly signed legacy JWTs. Run it with the isolated PostgreSQL test database: `pytest tests/test_auth_sessions.py`.
+
+The real-API Playwright spec `web/tests/auth-session.spec.ts` also copies the session cookie into a second browser context and proves that the copy receives 401 after logout. Apply `alembic upgrade head` before running either integration path.
+
 ## Source-grounded story benchmark
 
 The _La Parure_ fixture separates deterministic harness validation from opt-in real-provider quality evaluation. Run the fake-provider harness with `uv run --no-sync pytest tests/test_ingestion.py tests/test_la_parure_benchmark.py`. Human reference review and explicit budget approval are required before any live pilot; see [La Parure story benchmark](../benchmarks/la-parure.md).
