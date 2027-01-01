@@ -27,7 +27,7 @@ Priorities express dependency order, not calendar commitments.
 |---|---|---|---|
 | E2E | P0 | Trustworthy real-API Playwright CI | Workflow and test correction only; no ADR or live provider |
 | T0 | P0 | Isolated transactions and bounded PostgreSQL connections | [ADR-0011](../architecture/decisions/0011-postgresql-connection-ownership.md) — Accepted |
-| T1 | P0 | Application security, sessions and billing reliability | Session ADR after design choice; ADR-006 remains valid |
+| T1 | P0 | Application security, sessions and billing reliability | [ADR-0013](../architecture/decisions/0013-opaque-revocable-server-side-sessions.md) — Proposed; ADR-006 remains valid |
 | T2 | P0 | Selective, observable and idempotent LLM reliability | ADR-0002 remains valid; new ADR if a managed router is adopted |
 | T3 | P1 | Stable narrative entity identity | [ADR-0012](../architecture/decisions/0012-narrative-entity-identity.md) — Proposed, accept after design spike |
 | T4 | P1 | Measurable retrieval and chunking improvements | ADR-0010 remains valid; new ADR/version for incompatible changes |
@@ -240,7 +240,7 @@ Mature the delivery platform without global frontend or infrastructure migration
 | ADR-0010 — Versioned Document Chunking | Remains valid. Do not edit history; add a new ADR/version for an incompatible algorithm. |
 | ADR-0011 — PostgreSQL Connection Ownership | New, Accepted. T0 implements it. |
 | ADR-0012 — Narrative Entity Identity | New, Proposed. T3 must complete the design spike and accept it before schema work. |
-| Session authentication | Create an ADR after the T1 opaque-session versus revocable-JWT decision. |
+| [ADR-0013 — Opaque Revocable Server-Side Sessions](../architecture/decisions/0013-opaque-revocable-server-side-sessions.md) | New, Proposed. T1 implementation remains blocked until review moves it to Accepted. |
 
 ## Required PR evidence
 

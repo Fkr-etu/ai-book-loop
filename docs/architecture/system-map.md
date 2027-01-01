@@ -175,6 +175,11 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 - `docs/architecture/deployment-guide.md` — PostgreSQL pool sizing, lifecycle and structured pool metrics
 - `docs/adr/0009-postgresql-analysis-job-queue.md`
 
+### Security
+
+- `docs/security/authentication.md` — current authentication and authorization behavior
+- `docs/architecture/decisions/0013-opaque-revocable-server-side-sessions.md` — Proposed T1 session decision; implementation is gated on acceptance
+
 ### Frontend
 
 The frontend is a client of backend contracts. It may own presentation state, but the backend remains authoritative for persisted book, workflow, Canon, and consistency state.
