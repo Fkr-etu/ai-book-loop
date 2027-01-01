@@ -12,7 +12,7 @@ function toCanonicalContext(context: Awaited<ReturnType<typeof realApiClient.get
 
 export class RealBookApi implements BookApi {
   async getBook(id: string): Promise<BookState> { return adaptBackendBook(await realApiClient.getBook(id)); }
-  async createBook(book: Partial<BookState>): Promise<BookState> { return adaptBackendBook(await realApiClient.createBook({ title: book.title || "Nouveau Livre", theme: book.theme || "", author_idea: book.authorIdea || "", lore: book.lore, constraints: book.constraints })); }
+  async createBook(book: Partial<BookState>): Promise<BookState> { return adaptBackendBook(await realApiClient.createBook({ title: book.title || "Nouveau Livre", theme: book.theme || "", author_idea: book.authorIdea || "", domain: book.domain, lore: book.lore, constraints: book.constraints })); }
   async updateBook(id: string, updates: Partial<BookState>): Promise<BookState> { return adaptBackendBook(await realApiClient.updateBook(id, { ...(updates.title !== undefined ? { title: updates.title } : {}), ...(updates.theme !== undefined ? { theme: updates.theme } : {}), ...(updates.authorIdea !== undefined ? { author_idea: updates.authorIdea } : {}), ...(updates.lore !== undefined ? { lore: updates.lore } : {}), ...(updates.constraints !== undefined ? { constraints: updates.constraints } : {}) })); }
   async generateOutline(id: string): Promise<BookState> { return adaptBackendBook(await realApiClient.generateOutline(id)); }
   async approveOutline(id: string): Promise<BookState> { return adaptBackendBook(await realApiClient.approveOutline(id)); }

@@ -25,7 +25,8 @@ The current product already includes:
 - Critical Eye / Œil critique MVP for narrative sparring;
 - Stripe billing and capacity controls;
 - versioned document chunking with legacy reprocessing compatibility;
-- FastAPI connection-lifecycle management and a source-grounded _La Parure_ fake-provider harness.
+- FastAPI connection-lifecycle management and a source-grounded _La Parure_ fake-provider harness;
+- per-project domain selection (`book`, `academic-thesis`, `technical-documentation`) persisted on the project, exposed through `GET /api/domains` and honored by consistency analysis on both HTTP and worker paths.
 
 Technical capability is not product validation. The immediate product priority is evidence from real creators.
 

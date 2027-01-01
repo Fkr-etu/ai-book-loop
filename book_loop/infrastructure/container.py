@@ -141,7 +141,7 @@ class Container:
             raise ValueError("Unsupported LINGUISTIC_CHECKER value; use disabled, languagetool, spacy, canon, both or all")
         return LinguisticValidationService(checkers)
 
-    def create_book(self) -> CreateBook: return CreateBook(self.repository)
+    def create_book(self) -> CreateBook: return CreateBook(self.repository, domain_adapters=self.domain_adapters)
     def set_creative_brief(self) -> SetCreativeBrief: return SetCreativeBrief(self.repository)
     def update_book(self) -> UpdateBook: return UpdateBook(self.repository)
     def create_character(self) -> CreateCharacter: return CreateCharacter(self.repository)
@@ -174,6 +174,19 @@ class Container:
             temporal_context_store=self.temporal_context_store,
             domain_adapter=self.domain_adapters.get(domain),
         )
+    def list_domain_profiles(self) -> list[dict[str, str]]:
+        return [
+            {
+                "key": self.domain_adapters.get(key).profile.key,
+                "label": self.domain_adapters.get(key).profile.label,
+                "project_label": self.domain_adapters.get(key).profile.project_label,
+                "claim_label": self.domain_adapters.get(key).profile.claim_label,
+                "canon_meaning": self.domain_adapters.get(key).profile.canon_meaning,
+                "conflict_meaning": self.domain_adapters.get(key).profile.conflict_meaning,
+                "reviewer_label": self.domain_adapters.get(key).profile.reviewer_label,
+            }
+            for key in self.domain_adapters.keys()
+        ]
     def start_consistency_analysis(self) -> StartConsistencyAnalysis: return StartConsistencyAnalysis(self.repository, self.analysis_job_store)
     def get_analysis_job(self) -> GetAnalysisJob: return GetAnalysisJob(self.repository, self.analysis_job_store)
     def analyze_canon_change(self) -> AnalyzeCanonChange: return AnalyzeCanonChange(self.repository)

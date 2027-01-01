@@ -124,6 +124,7 @@ class BookState(BaseModel):
     title: str
     theme: str
     author_idea: str
+    domain: str = "book"
     creative_brief: CreativeBrief | None = None
     lore: str = ""
     constraints: list[str] = Field(default_factory=list)

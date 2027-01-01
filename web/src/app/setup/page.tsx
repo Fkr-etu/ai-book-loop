@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookOpen, Check, Feather, Lightbulb, MapPin, Plus, Sparkles, Trash2, UserRound } from "lucide-react";
@@ -9,6 +9,7 @@ import { getApiErrorMessage } from "@/services/apiErrorMessages";
 import { track } from "@/lib/analytics";
 import { AudienceSelector } from "./components/AudienceSelector";
 import { ToneSelector } from "./components/ToneSelector";
+import type { BackendDomainProfile } from "@/types/api";
 
 type ElementType = "Personnage" | "Lieu" | "Époque / contexte" | "Organisation" | "Objet" | "Règle" | "Événement" | "Autre";
 type SetupElement = { id: number; type: ElementType; name: string; description: string };
@@ -30,6 +31,8 @@ export default function SetupPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState("");
+  const [domains, setDomains] = useState<BackendDomainProfile[]>([]);
+  const [domain, setDomain] = useState("book");
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [premise, setPremise] = useState("");
   const [intent, setIntent] = useState("");
@@ -43,6 +46,10 @@ export default function SetupPage() {
   const [elementDescription, setElementDescription] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    realApiClient.listDomains().then(setDomains).catch(() => setDomains([]));
+  }, []);
 
   const lore = useMemo(() => elements.map((e) => `${e.type}: ${e.name.trim()}${e.description.trim() ? ` — ${e.description.trim()}` : ""}`).join("\n"), [elements]);
   const premisePlaceholder = selectedGenres.includes("Policier") || selectedGenres.includes("Thriller")
@@ -68,7 +75,7 @@ export default function SetupPage() {
       const book = await realApiClient.createBook({
         title: title.trim() || "Projet sans titre",
         theme: selectedGenres.length ? selectedGenres.join(" · ") : "Projet narratif",
-        author_idea: premise.trim(), lore, constraints,
+        author_idea: premise.trim(), domain, lore, constraints,
         creative_brief: { premise: premise.trim(), audience, tone, themes: intent.trim() ? [intent.trim()] : [], must_include: [], must_avoid: [] },
       });
       track("book_created");
@@ -95,6 +102,7 @@ export default function SetupPage() {
             {step === 1 && <div className="space-y-7">
               <Header eyebrow="Votre histoire" title="Parlez-nous de votre histoire" text="Vous n’avez pas besoin d’avoir tout défini. Quelques éléments suffisent pour commencer." />
               <Field label="Comment appelez-vous votre projet ?" hint="Le titre peut être provisoire."><input id="setup-title" aria-label="Comment appelez-vous votre projet ?" value={title} onChange={(e) => setTitle(e.target.value)} className="field" placeholder="Le dernier hiver, Projet sans titre…" /></Field>
+              {domains.length > 0 && <div><div className="flex justify-between mb-2"><span className="label">Quel type de projet ?</span></div><div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type de projet">{domains.map((d) => <button key={d.key} type="button" role="radio" aria-checked={domain === d.key} onClick={() => setDomain(d.key)} className={`pill ${chip(domain === d.key)}`} title={d.canon_meaning}>{d.label}</button>)}</div><p className="hint">{domains.find((d) => d.key === domain)?.canon_meaning}</p></div>}
               <div><div className="flex justify-between mb-2"><span className="label">Quel type de récit écrivez-vous ?</span><span className="optional">Optionnel</span></div><div className="flex flex-wrap gap-2">{genres.map((g) => <button key={g} type="button" onClick={() => setSelectedGenres((items) => items.includes(g) ? items.filter((x) => x !== g) : [...items, g])} className={`pill ${chip(selectedGenres.includes(g))}`}>{g}</button>)}</div><p className="hint">Plusieurs choix sont possibles.</p></div>
               <Field label="De quoi parle votre histoire ?" hint="Parlez du point de départ, des personnages ou de l’idée qui vous donne envie d’écrire."><textarea id="setup-premise" aria-label="De quoi parle votre histoire ?" value={premise} onChange={(e) => setPremise(e.target.value)} rows={7} className="textarea" placeholder={premisePlaceholder} /></Field>
             </div>}

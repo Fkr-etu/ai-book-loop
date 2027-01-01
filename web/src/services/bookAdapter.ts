@@ -28,6 +28,7 @@ export function adaptBackendBook(book: BackendBook): BookState {
     title: book.title,
     theme: book.theme,
     authorIdea: book.author_idea,
+    domain: book.domain,
     lore: book.lore,
     constraints: book.constraints,
     outline: book.outline
