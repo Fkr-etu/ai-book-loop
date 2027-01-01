@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+import unicodedata
+
+COMPROMISED_PASSWORDS = frozenset({
+    "111111",
+    "112233",
+    "123123",
+    "1234567",
+    "12345678",
+    "123456789",
+    "1234567890",
+    "123456789012345",
+    "1q2w3e4r",
+    "1qaz2wsx",
+    "000000",
+    "654321",
+    "abc123",
+    "abcd1234",
+    "abcdefghijklmno",
+    "admin",
+    "administrator",
+    "azerty",
+    "azerty123",
+    "azerty12345678!",
+    "baseball",
+    "dragon",
+    "football",
+    "freedom",
+    "hello",
+    "iloveyou",
+    "letmein",
+    "master",
+    "monkey",
+    "motdepasse",
+    "motdepasse123",
+    "motdepasse1234!",
+    "p@ssw0rd",
+    "p@ssw0rd123",
+    "p@ssw0rd123456!",
+    "passw0rd",
+    "password",
+    "password1",
+    "password12",
+    "password123",
+    "password123!",
+    "password1234",
+    "password123456!",
+    "password12345678",
+    "principal",
+    "qwerty",
+    "qwerty123",
+    "qwerty123!",
+    "qwertyuiop",
+    "qwertyuiop12345",
+    "root",
+    "secret",
+    "sunshine",
+    "toor",
+    "trustno1",
+    "welcome",
+    "welcome1",
+    "whatever",
+    "zaq1xsw2",
+})
+
+
+def is_compromised_password(password: str) -> bool:
+    normalized = unicodedata.normalize("NFC", password).casefold()
+    if normalized in COMPROMISED_PASSWORDS:
+        return True
+    return len(normalized) >= 4 and len(set(normalized)) == 1

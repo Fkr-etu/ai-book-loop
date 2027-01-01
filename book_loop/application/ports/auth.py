@@ -25,6 +25,12 @@ class AuthSession:
 
 
 @dataclass(frozen=True)
+class PasswordVerification:
+    valid: bool
+    needs_rehash: bool = False
+
+
+@dataclass(frozen=True)
 class RateLimitReservation:
     allowed: bool
     event_id: int | None = None
@@ -47,6 +53,7 @@ class PasswordHasher(Protocol):
     def validate(self, password: str) -> str: ...
     def hash(self, password: str) -> str: ...
     def verify(self, password: str, password_hash: str) -> bool: ...
+    def verify_for_login(self, password: str, password_hash: str) -> PasswordVerification: ...
 
 
 class TokenService(Protocol):

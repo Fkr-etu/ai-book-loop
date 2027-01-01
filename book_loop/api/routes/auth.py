@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr
 
 from book_loop.api.dependencies import COOKIE_NAME, get_container, get_current_user, get_session_token, set_session_cookie
 from book_loop.application.ports.auth import email_key, ip_key
@@ -20,7 +20,7 @@ CURRENT_PASSWORD_ERROR = "Mot de passe actuel incorrect."
 
 class RegisterPayload(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=12)
+    password: str
     name: str = ""
 
 
@@ -31,7 +31,7 @@ class LoginPayload(BaseModel):
 
 class ChangePasswordPayload(BaseModel):
     current_password: str
-    new_password: str = Field(min_length=12)
+    new_password: str
 
 
 def _client_ip(request: Request) -> str:

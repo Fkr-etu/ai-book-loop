@@ -97,7 +97,7 @@ Close the concrete security gaps found in the audit without changing the product
 
 - [x] Production CSP has no `unsafe-eval`; inline-script exceptions are explicit and tested.
 - [x] A copied session cannot be reused after the required revocation event.
-- [ ] Password-policy and Argon2id tests cover long Unicode passphrases and legacy hashes.
+- [x] Password-policy and Argon2id tests cover long Unicode passphrases and legacy hashes.
 - [ ] Retried Stripe API calls cannot create duplicate customers or checkout sessions.
 - [ ] Signature, duplicate and out-of-order webhook tests pass.
 - [ ] Secret rotation and proxy-trust runbooks are documented; no secret appears in the repository.

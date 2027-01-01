@@ -8,16 +8,15 @@ import { getApiClient } from "@/services/api";
 import { getRegisterError } from "@/services/authErrors";
 import { track } from "@/lib/analytics";
 
-const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_MIN_LENGTH = 15;
+const PASSWORD_MAX_LENGTH = 128;
 type SelectedPlan = "free" | "creator" | "pro";
 
 function getPasswordChecks(password: string) {
+  const length = Array.from(password.normalize("NFC")).length;
   return [
-    { label: `${PASSWORD_MIN_LENGTH} caractères minimum`, valid: password.length >= PASSWORD_MIN_LENGTH },
-    { label: "Une lettre majuscule", valid: /[A-Z]/.test(password) },
-    { label: "Une lettre minuscule", valid: /[a-z]/.test(password) },
-    { label: "Un chiffre", valid: /\d/.test(password) },
-    { label: "Un caractère spécial", valid: /[^A-Za-z0-9]/.test(password) },
+    { label: `${PASSWORD_MIN_LENGTH} caractères minimum`, valid: length >= PASSWORD_MIN_LENGTH },
+    { label: `${PASSWORD_MAX_LENGTH} caractères maximum`, valid: length <= PASSWORD_MAX_LENGTH },
   ];
 }
 
@@ -99,7 +98,7 @@ export default function RegisterPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div><label htmlFor="register-name" className="block text-xs font-semibold text-[#45464d] mb-1">Nom ou pseudonyme</label><div className="relative"><User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#76777d]" /><input id="register-name" name="name" type="text" value={name} onChange={(e) => { setName(e.target.value); setError(null); }} placeholder="Votre nom ou pseudonyme" autoComplete="name" required className="w-full pl-10 pr-3 py-2 text-sm border-b border-[#c6c6cd] focus:border-[#b87500] focus:outline-none bg-transparent" /></div></div>
             <div><label htmlFor="register-email" className="block text-xs font-semibold text-[#45464d] mb-1">Adresse e-mail</label><div className="relative"><Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#76777d]" /><input id="register-email" name="email" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} placeholder="votre@email.com" autoComplete="email" required className="w-full pl-10 pr-3 py-2 text-sm border-b border-[#c6c6cd] focus:border-[#b87500] focus:outline-none bg-transparent" /></div></div>
-            <div><label htmlFor="password" className="block text-xs font-semibold text-[#45464d] mb-1">Mot de passe</label><div className="relative"><Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#76777d]" /><input id="password" name="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} placeholder="Choisissez un mot de passe" required minLength={PASSWORD_MIN_LENGTH} autoComplete="new-password" className="w-full pl-10 pr-10 py-2 text-sm border-b border-[#c6c6cd] focus:border-[#b87500] focus:outline-none bg-transparent" /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#76777d]" aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}>{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div><div className="mt-3 rounded-md bg-[#f8f5f0] p-3"><ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-[#76777d]">{passwordChecks.map((check) => <li key={check.label} className={`flex items-center gap-1.5 ${check.valid ? "text-emerald-700" : ""}`}><Check className={`w-3 h-3 ${check.valid ? "opacity-100" : "opacity-30"}`} /><span>{check.label}</span></li>)}</ul></div></div>
+            <div><label htmlFor="password" className="block text-xs font-semibold text-[#45464d] mb-1">Mot de passe</label><div className="relative"><Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#76777d]" /><input id="password" name="password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} placeholder="Choisissez une phrase secrète" required autoComplete="new-password" className="w-full pl-10 pr-10 py-2 text-sm border-b border-[#c6c6cd] focus:border-[#b87500] focus:outline-none bg-transparent" /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#76777d]" aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}>{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div><div className="mt-3 rounded-md bg-[#f8f5f0] p-3"><ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-[#76777d]">{passwordChecks.map((check) => <li key={check.label} className={`flex items-center gap-1.5 ${check.valid ? "text-emerald-700" : ""}`}><Check className={`w-3 h-3 ${check.valid ? "opacity-100" : "opacity-30"}`} /><span>{check.label}</span></li>)}</ul><p className="mt-2 text-[11px] text-[#76777d]">Unicode et espaces acceptés. Choisissez une phrase unique, pas un mot de passe courant.</p></div></div>
             <button type="submit" disabled={loading || !name.trim() || !email.trim() || !passwordIsValid} className="mt-4 w-full bg-[#0f172a] text-[#f8f5f0] font-semibold text-sm py-3 rounded hover:bg-[#213145] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"><span>{loading ? "Création du compte…" : plan === "free" ? "Créer mon compte" : "Créer mon compte et continuer"}</span><ArrowRight className="w-4 h-4 text-[#ffddb8]" /></button>
           </form>
           <p className="mt-4 text-[11px] text-[#76777d] text-center">En vous inscrivant, vous acceptez nos <Link href="/terms" className="underline">Conditions d'utilisation</Link> et notre <Link href="/privacy" className="underline">Politique de confidentialité</Link>.</p>
