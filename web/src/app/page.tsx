@@ -1,6 +1,5 @@
-"use client";
-
 import Link from "next/link";
+import { headers } from "next/headers";
 import { ArrowRight, Check, FileCheck2, GitPullRequest, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { Navbar } from "@/components/Navbar";
@@ -27,10 +26,13 @@ const loopSteps = [
   ["Choisir", "Vous gardez, modifiez ou écartez ce qui vous est proposé. C’est toujours votre histoire.", ShieldCheck],
 ];
 
-export default function Home() {
+export default async function Home() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <div className="min-h-screen bg-[#f7f2e9] text-[#13243a] font-inter">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
+      {nonce ? <meta name="csp-nonce" content={nonce} /> : null}
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <Navbar />
       <main>
         <section className="relative overflow-hidden border-b border-[#d9d0c4]">

@@ -178,6 +178,7 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 ### Security
 
 - `docs/security/authentication.md` — current authentication and authorization behavior
+- `docs/security/content-security-policy.md` — enforced CSP, home nonce report-only rollout and expansion gates
 - `docs/architecture/decisions/0013-opaque-revocable-server-side-sessions.md` — Accepted T1 session decision and revocation contract
 
 ### Frontend
