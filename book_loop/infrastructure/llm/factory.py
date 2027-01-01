@@ -22,6 +22,7 @@ def _provider_for_target(settings: Settings, target: str) -> LLMProvider | None:
         "kimi": (settings.kimi_api_key, settings.kimi_base_url),
         "minimax": (settings.minimax_api_key, settings.minimax_base_url),
         "deepseek": (settings.deepseek_api_key, settings.deepseek_base_url),
+        "mistral": (settings.mistral_api_key, settings.mistral_base_url),
     }
     if provider_name in provider_configs:
         api_key, base_url = provider_configs[provider_name]
