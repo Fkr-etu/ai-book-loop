@@ -78,6 +78,8 @@ Le backend utilise PostgreSQL via `DATABASE_URL`.
 
 Les connexions PostgreSQL sont mutualisées dans un pool borné possédé par le composition root (ADR-0011) : `DATABASE_POOL_MIN_SIZE` (défaut `1`), `DATABASE_POOL_MAX_SIZE` (défaut `10`) et `DATABASE_POOL_TIMEOUT_SECONDS` (défaut `30`). Le maximum doit rester inférieur au `max_connections` de l'instance Cloud SQL en tenant compte de la concurrence Cloud Run de l'API (`8`) et du worker (`1`). Le pool est fermé à la fin du lifespan FastAPI et à l'arrêt du worker.
 
+Les métriques du pool sont exportées dans les logs structurés `postgres_pool_metrics` à l'acquisition et à la restitution des connexions, au maximum une fois par intervalle configuré par `DATABASE_POOL_METRICS_INTERVAL_SECONDS` (défaut `60` ; `0` exporte à chaque opération). Les champs `active_connections`, `idle_connections` et `waiting_requests` sont des jauges instantanées ; `wait_time_ms_total`, `requests_total`, `queued_requests_total`, `request_errors_total` et `timeouts_total` sont des cumuls depuis la création du pool. `active_connections` est dérivé de `pool_size - pool_available`. Chaque timeout d'acquisition incrémente `timeouts_total` et émet immédiatement un événement `postgres_pool_timeout` ; `request_errors_total` conserve le compteur natif plus large incluant les timeouts et les autres erreurs d'acquisition.
+
 Le frontend n'expose pas l'URL de l'API au navigateur. `API_INTERNAL_URL` est utilisé lors du build Next.js pour configurer le proxy `/api/*`. Le client appelle toujours des chemins relatifs (`/api/...`) sur l'origine du frontend.
 
 Les analyses longues utilisent la queue PostgreSQL `analysis_jobs` : l'API retourne `202 Accepted`, puis le worker traite le job et renouvelle son lease jusqu'à terminaison.

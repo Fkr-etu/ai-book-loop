@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import logging
 import os
 import threading
 
@@ -15,6 +17,7 @@ from book_loop.infrastructure.database.postgres import (
     _PostgresConnectionAdapter,
     _normalize_postgres_url,
     _reset_pooled_connection,
+    create_pool,
 )
 
 
@@ -146,3 +149,36 @@ def test_pool_bounds_concurrent_connections() -> None:
                         pass
     finally:
         adapter.close()
+
+
+def test_pool_timeout_metrics_are_counted_and_exported(caplog) -> None:
+    pool = create_pool(
+        DATABASE_URL,
+        min_size=1,
+        max_size=1,
+        timeout=0.05,
+        metrics_interval_seconds=3600,
+    )
+    try:
+        with pool.connection():
+            with caplog.at_level(logging.INFO, logger="book_loop.database.pool"):
+                with pytest.raises(PoolTimeout):
+                    with pool.connection():
+                        pass
+
+        snapshot = pool.metrics.snapshot()
+        assert snapshot["timeouts_total"] == 1
+        assert snapshot["requests_total"] >= 2
+        assert snapshot["queued_requests_total"] >= 1
+        assert snapshot["wait_time_ms_total"] >= 0
+        events = [
+            json.loads(record.msg)
+            for record in caplog.records
+            if record.name == "book_loop.database.pool" and record.msg.startswith("{")
+        ]
+        assert any(
+            event["event"] == "postgres_pool_timeout" and event["timeouts_total"] == 1
+            for event in events
+        )
+    finally:
+        pool.close()

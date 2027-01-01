@@ -81,6 +81,7 @@ class Container:
             min_size=self.settings.database_pool_min_size,
             max_size=self.settings.database_pool_max_size,
             timeout=self.settings.database_pool_timeout_seconds,
+            metrics_interval_seconds=self.settings.database_pool_metrics_interval_seconds,
         )
         self.repository = PostgresCanonChangeRepository(self.pool)
         self.temporal_context_store = TemporalContextStore(self.repository)

@@ -186,11 +186,14 @@ class AnalysisWorker:
     def _heartbeat_loop(self, job_id: str, stop: threading.Event) -> None:
         interval = max(1, self.lease_seconds // 3)
         heartbeat_store = PostgresAnalysisJobStore(self.container.pool)
-        while not stop.wait(interval):
-            try:
-                heartbeat_store.heartbeat(job_id=job_id, worker_id=self.worker_id, lease_seconds=self.lease_seconds)
-            except Exception:
-                log_event(logger, logging.ERROR, "analysis_job_heartbeat_failed", job_id=job_id, worker_id=self.worker_id)
+        try:
+            while not stop.wait(interval):
+                try:
+                    heartbeat_store.heartbeat(job_id=job_id, worker_id=self.worker_id, lease_seconds=self.lease_seconds)
+                except Exception:
+                    log_event(logger, logging.ERROR, "analysis_job_heartbeat_failed", job_id=job_id, worker_id=self.worker_id)
+        finally:
+            heartbeat_store.close()
 
 
 if __name__ == "__main__":
