@@ -1,10 +1,10 @@
 # Product Roadmap
 
-This roadmap treats **narrative consistency** as the product direction and the **author/book workflow as the first commercial wedge**. Screenwriters and Game Masters are adjacent creator segments to validate only after the Book loop proves repeated value.
+This roadmap treats **evidence-backed consistency** as the core product direction and the **author/book workflow as the first commercial wedge**. Domain adapters let academic, documentation and creator themes reuse the shared Canon engine without separate consistency pipelines. They are validation foundations, not launch products. Screenwriters and Game Masters remain adjacent creator segments to validate only after the Book loop proves repeated value.
 
 ## North star
 
-Build an AI workflow that repeatedly **review → propose → validate → approve → update Canon**, so creators can use AI without losing control of an evolving narrative universe.
+Build an AI workflow that repeatedly **review → propose → validate → approve → update Canon**, so creators can use AI without losing control of an evolving narrative universe. Keep that lifecycle as the shared core and adapt predicate semantics, detector composition and reviewer vocabulary through domain adapters.
 
 ## Current implementation status — January 2027
 
@@ -94,9 +94,12 @@ Reliability, security and evaluation work is sequenced in the [Technical Roadmap
 - [x] Provenance and confidence on claims.
 - [x] Versions and approval decisions.
 - [x] Link claims to source content.
+- [x] Define domain profile, adapter port and registry foundations.
+- [x] Add Book, academic-thesis and technical-documentation adapter foundations.
+- [x] Isolate non-narrative adapters from narrative detectors, temporal context and undeclared predicates.
 - [ ] Separate domain-specific presentation from the underlying engine.
 
-Generalization should be driven by evidence from adjacent creator workflows.
+Generalization should be driven by evidence from domain adapter validation workflows.
 
 ## Phase 3 — Change impact / narrative regression engine
 
@@ -114,6 +117,19 @@ Generalization should be driven by evidence from adjacent creator workflows.
 - [ ] Re-run analysis after proposed fixes.
 
 The checked items above represent technical foundations already present; they are not evidence that the complete product experience is validated.
+
+## Phase 3A — Domain adapter validation
+
+**Goal:** prove that new themes reuse the shared core without forking its Canon, evidence or review invariants.
+
+- [x] Define the domain profile and adapter contracts.
+- [x] Provide Book, academic-thesis and technical-documentation adapter foundations.
+- [ ] Validate the academic-thesis adapter on a real corpus with expert review.
+- [ ] Validate the technical-documentation adapter with a documentation design partner.
+- [ ] Add domain-specific detectors only from measured requirements.
+- [ ] Measure quality, repeated use, willingness to pay and unit economics before dedicated UX.
+
+**Exit criterion:** at least one non-Book adapter demonstrates useful, trusted and economically viable reuse of the shared core. Otherwise, keep the shared improvements and do not build a vertical product.
 
 ## Phase 4 — Game Master / RPG validation
 
@@ -212,5 +228,6 @@ Every expansion must answer:
 4. **Differentiation:** is the advantage meaningful versus a generic LLM plus existing tools?
 5. **Willingness to pay:** does the outcome justify payment?
 6. **Economics:** can the workflow maintain healthy margins?
+7. **Adapter fit:** does the theme reuse the shared core cleanly, or does it require a separate engine?
 
 If a gate fails, revisit the problem/ICP before adding product or platform complexity.

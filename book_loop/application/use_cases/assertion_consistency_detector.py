@@ -3,6 +3,7 @@ from __future__ import annotations
 from book_loop.application.use_cases.detect_conflicts import DetectConflicts
 from book_loop.domain.consistency import ConsistencyIssue
 from book_loop.domain.models import Assertion, Conflict, Evidence
+from book_loop.domain.predicate_semantics import PredicateSemanticsRegistry
 from book_loop.domain.protocols import KnowledgeRepository
 from book_loop.domain.temporal import AssertionTemporalContextStore
 
@@ -17,11 +18,13 @@ class AssertionConsistencyDetector:
         repository: KnowledgeRepository,
         *,
         temporal_context_store: AssertionTemporalContextStore | None = None,
+        predicate_semantics: PredicateSemanticsRegistry | None = None,
     ) -> None:
         self.repository = repository
         self._detect_conflicts = DetectConflicts(
             repository,
             temporal_context_store=temporal_context_store,
+            predicate_semantics=predicate_semantics,
         )
 
     def detect(self, *, book_id: str) -> list[ConsistencyIssue]:

@@ -88,6 +88,8 @@ def classify_pair(
         return PairDisposition.SUBJECT_MISMATCH
     if left_group[1] != right_group[1]:
         return PairDisposition.PREDICATE_MISMATCH
+    if not predicate_semantics.allows(left.predicate):
+        return PairDisposition.PREDICATE_MISMATCH
     if left.object.strip().casefold() == right.object.strip().casefold():
         return PairDisposition.SAME_OBJECT
 

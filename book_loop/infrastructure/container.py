@@ -6,6 +6,7 @@ from book_loop.agents.outline import OutlineAgent
 from book_loop.agents.reviewer import ReviewerAgent
 from book_loop.agents.summarizer import SummarizerAgent
 from book_loop.agents.writer import WriterAgent
+from book_loop.application.adapters.domain import create_default_domain_adapter_registry
 from book_loop.application.services.canon_validation import CanonDiagnosticChecker
 from book_loop.application.services.canonical_fact_embedding_indexer import CanonicalFactEmbeddingIndexer
 from book_loop.application.services.context import ContextBuilder
@@ -86,6 +87,7 @@ class Container:
             metrics_interval_seconds=self.settings.database_pool_metrics_interval_seconds,
         )
         self.repository = PostgresCanonChangeRepository(self.pool)
+        self.domain_adapters = create_default_domain_adapter_registry()
         self.temporal_context_store = TemporalContextStore(self.repository)
         self.billing_repository = StripeBillingRepository(self.pool)
         self.billing = StripeBillingService(self.settings, self.billing_repository)
@@ -166,7 +168,12 @@ class Container:
     def review_canon_change(self) -> ReviewCanonChange: return ReviewCanonChange(self.repository, embedding_indexer=self.embedding_indexer)
     def list_canonical_facts(self) -> ListCanonicalFacts: return ListCanonicalFacts(self.repository)
     def get_canonical_fact_history(self) -> GetCanonicalFactHistory: return GetCanonicalFactHistory(self.repository)
-    def analyze_consistency(self) -> AnalyzeConsistency: return AnalyzeConsistency(self.repository, temporal_context_store=self.temporal_context_store)
+    def analyze_consistency(self, *, domain: str = "book") -> AnalyzeConsistency:
+        return AnalyzeConsistency(
+            self.repository,
+            temporal_context_store=self.temporal_context_store,
+            domain_adapter=self.domain_adapters.get(domain),
+        )
     def start_consistency_analysis(self) -> StartConsistencyAnalysis: return StartConsistencyAnalysis(self.repository, self.analysis_job_store)
     def get_analysis_job(self) -> GetAnalysisJob: return GetAnalysisJob(self.repository, self.analysis_job_store)
     def analyze_canon_change(self) -> AnalyzeCanonChange: return AnalyzeCanonChange(self.repository)

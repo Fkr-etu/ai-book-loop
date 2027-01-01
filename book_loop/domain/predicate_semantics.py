@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
 
 class PredicateKind(StrEnum):
-    """Semantic role of a predicate for narrative consistency checks."""
+    """Semantic role of a predicate for consistency checks."""
 
     UNKNOWN = "unknown"
     STATIC = "static"
@@ -40,7 +41,7 @@ class PredicateSemantics:
 
 
 class PredicateSemanticsRegistry:
-    """Small explicit V1 registry with a conservative unknown default."""
+    """Explicit predicate semantics with a configurable unknown-predicate policy."""
 
     _SEMANTICS: dict[str, PredicateSemantics] = {
         "age": PredicateSemantics(PredicateKind.QUANTITY, PredicateExclusivity.TEMPORAL, True),
@@ -56,8 +57,26 @@ class PredicateSemanticsRegistry:
         "is": PredicateSemantics(PredicateKind.ATTRIBUTE, PredicateExclusivity.MULTI_VALUED),
     }
 
+    def __init__(
+        self,
+        *,
+        overrides: Mapping[str, PredicateSemantics] | None = None,
+        include_defaults: bool = True,
+        allow_unknown: bool = True,
+    ) -> None:
+        self._semantics = dict(self._SEMANTICS) if include_defaults else {}
+        self._allow_unknown = allow_unknown
+        for predicate, semantics in (overrides or {}).items():
+            normalized = predicate.strip().casefold()
+            if not normalized:
+                raise ValueError("Predicate names must not be empty")
+            self._semantics[normalized] = semantics
+
     def get(self, predicate: str) -> PredicateSemantics:
-        return self._SEMANTICS.get(
+        return self._semantics.get(
             predicate.strip().casefold(),
             PredicateSemantics(PredicateKind.UNKNOWN, PredicateExclusivity.UNKNOWN),
         )
+
+    def allows(self, predicate: str) -> bool:
+        return self._allow_unknown or predicate.strip().casefold() in self._semantics

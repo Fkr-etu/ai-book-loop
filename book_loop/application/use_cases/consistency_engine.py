@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Protocol
+
+from book_loop.domain.consistency import ConsistencyDetector
 
 
 def _assertion_pair(issue: object) -> tuple[str, str] | None:
@@ -11,12 +12,6 @@ def _assertion_pair(issue: object) -> tuple[str, str] | None:
         return None
     left_id, right_id = sorted((left, right))
     return left_id, right_id
-
-
-class ConsistencyDetector(Protocol):
-    """A consistency detector that reuses the existing knowledge layer."""
-
-    def detect(self, *, book_id: str) -> Sequence[object]: ...
 
 
 class UnifiedConsistencyEngine:

@@ -97,6 +97,8 @@ Canonical rules:
 - rejected/deferred/transient material is not canonical continuity memory;
 - Canon is never mutated directly by an LLM or retrieval mechanism.
 
+Domain profiles can give Canon a project-specific meaning, but never convert approval into universal, scientific or clinical truth. Domain adapters currently customize application-level consistency only; the Book MVP remains the only product workflow.
+
 The MVP intentionally stops before a generic knowledge graph or mandatory vector/RAG infrastructure.
 
 ## Explicitly out of scope for the current MVP
@@ -109,6 +111,7 @@ The MVP intentionally stops before a generic knowledge graph or mandatory vector
 - Cross-process distributed workflow leasing/worker orchestration.
 - Complex multi-agent orchestration without a concrete workflow benefit.
 - Broad transmedia/game-specific expansion unrelated to the core loop.
+- Dedicated academic or documentation persistence, API selection and frontend products before adapter validation.
 - Automatic, unsupervised Canon mutation or automatic conflict resolution.
 
 Billing infrastructure is **not** out of scope anymore: the current creator billing and capacity foundation is implemented. Enterprise billing/governance remains out of scope.
@@ -119,10 +122,10 @@ The roadmap sequence is:
 
 1. prove the Book loop with real authors;
 2. strengthen consistency and change-impact capabilities;
-3. generalize Canon primitives where evidence warrants it;
-4. validate adjacent creator segments;
+3. generalize Canon primitives through domain profiles and adapters;
+4. validate adjacent creator, academic-thesis and technical-documentation adapters independently;
 5. add integrations and mature the creator SaaS;
-6. test Documentation QA as a separate market;
+6. test Documentation QA as a separate market only after adapter evidence;
 7. add agentic resolution only after trust and value are demonstrated.
 
 Do not treat future roadmap phases as current product requirements. Each expansion requires product evidence before implementation.
