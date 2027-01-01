@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
+import time
 import uuid
 import weakref
 from contextlib import contextmanager
@@ -10,11 +12,12 @@ from typing import Any, Iterator
 
 import psycopg
 from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 
 from book_loop.domain.models import AssertionStatus, BookState, CanonicalFact, Conflict, DocumentChunk, Evidence, ReviewDecision, SceneReview, SourceDocument, SubscriptionPlan, User
 from book_loop.domain.workflow import ChapterWorkflowRun
 from book_loop.infrastructure.database.repository import BookRepositoryMixin
+from book_loop.infrastructure.structured_logging import log_event
 
 
 def _normalize_postgres_url(database_url: str) -> str:
@@ -40,17 +43,102 @@ def _reset_pooled_connection(connection: psycopg.Connection) -> None:
         connection.rollback()
 
 
+class PoolMetrics:
+    """Read and export the gauges and counters exposed by a connection pool."""
+
+    def __init__(self, pool: ConnectionPool, *, interval_seconds: float = 60.0) -> None:
+        self._pool = pool
+        self._interval_seconds = max(0.0, interval_seconds)
+        self._last_export_at: float | None = None
+        self._timeouts_total = 0
+        self._lock = threading.Lock()
+        self._logger = logging.getLogger("book_loop.database.pool")
+
+    def snapshot(self) -> dict[str, int]:
+        stats = self._pool.get_stats()
+        pool_size = stats.get("pool_size", 0)
+        idle_connections = stats.get("pool_available", 0)
+        with self._lock:
+            timeouts_total = self._timeouts_total
+        return {
+            "pool_min_size": stats.get("pool_min", 0),
+            "pool_max_size": stats.get("pool_max", 0),
+            "pool_size": pool_size,
+            "active_connections": max(0, pool_size - idle_connections),
+            "idle_connections": idle_connections,
+            "waiting_requests": stats.get("requests_waiting", 0),
+            "requests_total": stats.get("requests_num", 0),
+            "queued_requests_total": stats.get("requests_queued", 0),
+            "wait_time_ms_total": stats.get("requests_wait_ms", 0),
+            "request_errors_total": stats.get("requests_errors", 0),
+            "timeouts_total": timeouts_total,
+        }
+
+    def export(self, *, force: bool = False, event: str = "postgres_pool_metrics") -> dict[str, int]:
+        """Emit a snapshot when the configured export interval has elapsed."""
+        now = time.monotonic()
+        with self._lock:
+            should_export = (
+                force
+                or self._last_export_at is None
+                or now - self._last_export_at >= self._interval_seconds
+            )
+            if should_export:
+                self._last_export_at = now
+        snapshot = self.snapshot()
+        if should_export:
+            log_event(self._logger, logging.INFO, event, **snapshot)
+        return snapshot
+
+    def record_timeout(self) -> None:
+        """Count and immediately export an acquisition timeout."""
+        with self._lock:
+            self._timeouts_total += 1
+        self.export(force=True, event="postgres_pool_timeout")
+
+
+class MonitoredConnectionPool(ConnectionPool):
+    """Connection pool exporting metrics at acquisition and return boundaries."""
+
+    def __init__(self, *args: Any, metrics_interval_seconds: float = 60.0, **kwargs: Any) -> None:
+        self.metrics = PoolMetrics(self, interval_seconds=metrics_interval_seconds)
+        super().__init__(*args, **kwargs)
+
+    def getconn(self, timeout: float | None = None) -> psycopg.Connection:
+        try:
+            connection = super().getconn(timeout)
+        except PoolTimeout:
+            self.metrics.record_timeout()
+            raise
+        self.metrics.export()
+        return connection
+
+    def putconn(self, conn: psycopg.Connection) -> None:
+        try:
+            super().putconn(conn)
+        finally:
+            self.metrics.export()
+
+
 _OWNED_POOLS: weakref.WeakSet[ConnectionPool] = weakref.WeakSet()
 _OWNED_POOLS_LOCK = threading.Lock()
 
 
-def create_pool(database_url: str, *, min_size: int = 1, max_size: int = 10, timeout: float = 30.0) -> ConnectionPool:
-    """Create a bounded pool with clean-session reset on checkin (ADR-0011)."""
-    pool = ConnectionPool(
+def create_pool(
+    database_url: str,
+    *,
+    min_size: int = 1,
+    max_size: int = 10,
+    timeout: float = 30.0,
+    metrics_interval_seconds: float = 60.0,
+) -> MonitoredConnectionPool:
+    """Create a bounded pool with clean-session reset and metrics export."""
+    pool = MonitoredConnectionPool(
         _normalize_postgres_url(database_url),
         min_size=min_size,
         max_size=max_size,
         timeout=timeout,
+        metrics_interval_seconds=metrics_interval_seconds,
         kwargs={"row_factory": dict_row},
         reset=_reset_pooled_connection,
     )

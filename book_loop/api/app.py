@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -11,6 +13,8 @@ from book_loop.api.dependencies import get_current_user
 from book_loop.api.routes import auth, billing, books, canon, chapters, characters, documents, grill, outline
 from book_loop.infrastructure.auth import COOKIE_NAME
 from book_loop.infrastructure.container import Container
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 
 
 def _origin_is_allowed(request: Request, container: Container) -> bool:

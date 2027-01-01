@@ -172,6 +172,7 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 ### Data and infrastructure
 
 - `docs/architecture/decisions/0011-postgresql-connection-ownership.md`
+- `docs/architecture/deployment-guide.md` — PostgreSQL pool sizing, lifecycle and structured pool metrics
 - `docs/adr/0009-postgresql-analysis-job-queue.md`
 
 ### Frontend
