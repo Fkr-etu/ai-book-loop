@@ -45,7 +45,10 @@ def make_worker(store: FakeStore, analysis: FakeAnalysis) -> AnalysisWorker:
     worker = AnalysisWorker.__new__(AnalysisWorker)
     worker.store = store
     worker.worker_id = "test-worker"
-    worker.container = SimpleNamespace(analyze_consistency=lambda: analysis)
+    worker.container = SimpleNamespace(
+        repository=SimpleNamespace(get=lambda book_id: SimpleNamespace(domain="book")),
+        analyze_consistency=lambda *, domain="book": analysis,
+    )
     worker._heartbeat_loop = lambda job_id, stop: None
     return worker
 
