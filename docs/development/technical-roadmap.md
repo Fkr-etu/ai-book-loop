@@ -113,9 +113,9 @@ Prevent duplicate or hidden model calls while preserving the provider-independen
 ### How
 
 1. Classify provider failures into retryable transport/rate/server errors and non-retryable schema, content and business errors.
-2. Add bounded backoff with jitter, cooldown and at most one configured fallback per logical operation.
+2. Take explicit ownership of SDK retries and document provider capabilities and idempotency support before enabling any automatic retry loop.
 3. Attach an idempotency key to each logical operation and record target, fallback, latency, tokens, cost and failure category.
-4. Document a provider capability matrix for structured outputs, thinking controls, caching and batch support.
+4. Add bounded backoff with jitter, cooldown and at most one configured fallback per logical operation only after the idempotency guard is in place.
 5. Compare the hardened custom router with LiteLLM using the same fake-provider scenarios and the existing benchmark runner. Adopt a managed router only if it reduces operational code without hiding behavior.
 
 ### Exit criteria
