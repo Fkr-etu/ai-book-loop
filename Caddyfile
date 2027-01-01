@@ -1,0 +1,4 @@
+{$DOMAIN:localhost} {
+	skip_install_trust
+	reverse_proxy web:8080
+}

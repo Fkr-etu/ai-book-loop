@@ -7,8 +7,8 @@ class Settings(BaseSettings):
 
     app_environment: str = "local"
     llm_provider: str = "gemini"
-    llm_model: str = "gemini-3.6-flash"
-    grill_llm_model: str = "gemini-3.6-flash"
+    llm_model: str = "gemini-3.5-flash"
+    grill_llm_model: str = "gemini-3.5-flash"
     embedding_provider: str = "gemini"
     embedding_model: str = "gemini-embedding-001"
     gemini_api_key: str = ""
@@ -16,9 +16,9 @@ class Settings(BaseSettings):
     llm_router_enabled: bool = False
     llm_router_default_target: str = "main"
     llm_router_targets: dict[str, str] = {
-        "main": "gemini:gemini-3.6-flash",
-        "cheap": "gemini:gemini-3.6-flash",
-        "reasoning": "gemini:gemini-3.6-flash",
+        "main": "gemini:gemini-3.5-flash",
+        "cheap": "mistral:mistral-small-latest",
+        "reasoning": "mistral:mistral-large-latest",
     }
     llm_router_routes: dict[str, str] = {
         "writer": "main",
@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     minimax_base_url: str = "https://api.minimax.io/v1"
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
+    mistral_api_key: str = ""
+    mistral_base_url: str = "https://api.mistral.ai/v1"
     database_url: str = "postgresql://book_loop:book_loop@localhost:5432/book_loop"
     database_pool_min_size: int = 1
     database_pool_max_size: int = 10
