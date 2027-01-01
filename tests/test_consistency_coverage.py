@@ -14,7 +14,7 @@ class TemporalStore:
         return self.scopes.get(assertion_id)
 
 
-class TestPredicateSemanticsRegistry(PredicateSemanticsRegistry):
+class CustomPredicateSemanticsRegistry(PredicateSemanticsRegistry):
     _SEMANTICS = {
         **PredicateSemanticsRegistry._SEMANTICS,
         "enters": PredicateSemantics(PredicateKind.EVENT, PredicateExclusivity.UNKNOWN),
@@ -47,7 +47,7 @@ def test_coverage_exposes_each_detector_filter_without_changing_rules() -> None:
     coverage = measure_coverage(
         assertions[:-1],
         temporal_context_store=TemporalStore(scopes),
-        predicate_semantics=TestPredicateSemanticsRegistry(),
+        predicate_semantics=CustomPredicateSemanticsRegistry(),
     )
 
     assert coverage.total_assertions == 10

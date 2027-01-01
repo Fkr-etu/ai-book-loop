@@ -1,6 +1,6 @@
 # AI Book Loop / Manuscript Studio
 
-AI Book Loop is a **narrative consistency engine for creators who build complex, evolving universes**. The first product is an author-focused book-writing and review loop; screenwriters and Game Masters are adjacent creator segments to validate later.
+AI Book Loop is an **evidence-backed consistency engine with domain adapters for evolving corpora**. The first product is an author-focused book-writing and review loop; academic, documentation and other creator themes reuse the shared Canon core through adapters rather than separate consistency pipelines.
 
 > **Core promise:** Keep your universe coherent, even as it grows and changes.
 
@@ -20,7 +20,7 @@ Book Loop keeps an approved Canon, checks new proposals against it, surfaces con
 - **Game Masters:** evolve a campaign without losing the memory of the world.
 - **Screenwriters:** evolve scripts and story universes without breaking continuity.
 
-The current MVP is deliberately focused on the **Book / author wedge**. Adjacent segments are product hypotheses, not separate products at launch.
+The current MVP is deliberately focused on the **Book / author wedge**. Adjacent segments are product hypotheses, not separate products at launch. Academic-thesis and technical-documentation adapters are application-level foundations only; they do not imply dedicated persistence, API or frontend products.
 
 ## How it works
 
@@ -111,6 +111,8 @@ Infrastructure adapters
       ├── PostgreSQL
       └── Configurable LLM provider
 ```
+
+Domain adapters for Book, academic theses and technical documentation configure predicate semantics and detector composition around the shared Canon engine. `BookDomainAdapter` remains the default.
 
 The chapter workflow is isolated from the rest of the application. `LangGraph` remains an implementation-compatible orchestration representation; the durable `ChapterWorkflow.run()` path uses persisted workflow state so execution can resume after a process restart.
 

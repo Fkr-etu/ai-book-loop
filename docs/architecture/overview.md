@@ -31,6 +31,7 @@ Consistency
  ├── assertion extraction
  ├── assertion-vs-assertion conflict detection
  ├── new-text-vs-Canon diagnostics
+ ├── domain profiles + adapters
  └── UnifiedConsistencyEngine
 ```
 
@@ -42,7 +43,7 @@ The architecture separates **what the application must do** from **how AI capabi
 
 Owns book state and domain concepts such as books, outlines, chapters, diagnostics and canonical knowledge. It must remain independent of PostgreSQL, Gemini, LangGraph, and the CLI.
 
-Canonical knowledge is represented by assertions, evidence, conflicts, review decisions and approved canonical facts. Author-facing consistency results are represented by `ConsistencyIssue`; this is a projection/contract, not itself Canon truth.
+Canonical knowledge is represented by assertions, evidence, conflicts, review decisions and approved canonical facts. Author-facing consistency results are represented by `ConsistencyIssue`; this is a projection/contract, not itself Canon truth. `DomainProfile` and `ConsistencyDetector` define the shared contracts used by theme adapters without changing those Canon invariants.
 
 ### Application
 
@@ -54,9 +55,10 @@ Owns business actions and deterministic policies such as:
 - building bounded generation context;
 - deciding review outcomes from score/approval, threshold, attempt and retry budget;
 - approving or rejecting proposed canonical knowledge;
-- running consistency analysis through the configured detector set.
+- running consistency analysis through the configured detector set;
+- selecting a domain adapter while keeping `BookDomainAdapter` as the default.
 
-Application services enforce author approval gates. An LLM response cannot approve an outline, mutate canonical state, or bypass retry policy.
+Application services enforce author approval gates. An LLM response cannot approve an outline, mutate canonical state, or bypass retry policy. Domain adapters configure detector composition and predicate semantics; they do not approve Canon or create parallel consistency pipelines.
 
 ### Agents
 
@@ -98,7 +100,7 @@ The current implementation has two complementary consistency surfaces:
 
 The engine currently executes detectors sequentially. Parallel execution is not assumed by the architecture and should only be introduced when expensive independent detectors justify it and their persistence/session boundaries are safe.
 
-Detection does not decide which assertion is true. Explicit author/application review is required before Canon promotion.
+Detection does not decide which assertion is true. Explicit author/application review is required before Canon promotion. Domain-specific detector selection and its current scope are defined in [ADR 0014](./decisions/0014-domain-adapters.md).
 
 ### Workflow
 

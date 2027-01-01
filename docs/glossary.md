@@ -12,6 +12,18 @@ Information accepted as authoritative for continuity. Rejected or transient gene
 
 The project's approved source of truth for validated knowledge. Canon is a domain concept, not a prompt or an LLM memory.
 
+## Domain profile
+
+A theme's vocabulary, reviewer role, Canon meaning, conflict meaning and predicate-semantics registry. Academic approval means approved for the project, not scientific or clinical truth.
+
+## Domain adapter
+
+A theme-specific composition of consistency detectors and temporal-context policy around the shared Canon engine. Adapters reuse the core lifecycle rather than creating parallel pipelines.
+
+## Domain adapter registry
+
+The application registry that resolves built-in or custom adapters by domain profile key. Existing callers default to `book`.
+
 ## Canonical context
 
 The focused context assembled from authoritative book information and prior accepted material for a generation step.

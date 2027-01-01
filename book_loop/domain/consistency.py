@@ -1,6 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Protocol
+
 from pydantic import BaseModel, Field
+
+
+class ConsistencyDetector(Protocol):
+    def detect(self, *, book_id: str) -> Sequence[object]: ...
 
 
 class ConsistencyIssue(BaseModel):

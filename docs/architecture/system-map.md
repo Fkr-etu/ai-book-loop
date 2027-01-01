@@ -18,11 +18,11 @@ Before implementing a capability:
 
 ## Product north star
 
-Book Loop helps creators keep a growing narrative universe coherent.
+Book Loop helps creators keep a growing narrative universe coherent through a shared, evidence-backed Canon engine.
 
 > **L'IA propose, l'auteur décide.**
 
-The book/author workflow is the current product wedge. Canonical knowledge and evidence-backed consistency are the core technical differentiators. Generation is a means to create content; continuity and controlled evolution are the durable value.
+The book/author workflow is the current product wedge. Canonical knowledge and evidence-backed consistency are the core technical differentiators. Domain profiles and adapters allow other themes to reuse that core without inheriting narrative rules. Generation is a means to create content; continuity and controlled evolution are the durable value.
 
 ## Runtime map
 
@@ -62,6 +62,8 @@ SourceDocument -> DocumentChunk -> Assertion -> Evidence
                                       |
                                       +-> ReviewDecision -> CanonicalFact
 
+DomainProfile / DomainAdapter -> AnalyzeConsistency -> UnifiedConsistencyEngine
+
 New text validation:
 
 chapter text -> assertion extraction -> CanonDiagnosticChecker
@@ -86,6 +88,7 @@ chapter text -> assertion extraction -> CanonDiagnosticChecker
 | Unified consistency orchestration | `book_loop/application/use_cases/consistency_engine.py` (`UnifiedConsistencyEngine`) | `tests/test_consistency_engine.py` |
 | Author-facing consistency API | `book_loop/application/use_cases/analyze_consistency.py` (`AnalyzeConsistency`) | consistency API/use-case tests |
 | Canon review | `book_loop/application/use_cases/review_assertion.py` and related Canon use cases | `tests/test_canonical_review.py`, `tests/test_canonical_invariants.py` |
+| Domain profiles and adapters | `book_loop/domain/domain_profile.py`, `book_loop/application/ports/domain_adapter.py`, `book_loop/application/adapters/domain.py` | `tests/test_domain_adapters.py` |
 | Context assembly | `book_loop/application/services/context.py` (`ContextBuilder`) | `tests/test_canonical_context.py` and workflow tests |
 | API composition and dependency wiring | `book_loop/infrastructure/container.py` | integration/API tests |
 | Web UI | `web/src/app/`, `web/src/components/`, `web/src/services/` | `web/` Playwright E2E |
@@ -118,11 +121,17 @@ Current implementation is composable but **sequential**, not concurrent. Paralle
 
 ### 4. `AnalyzeConsistency`
 
-**Purpose:** application-facing entry point for the consistency API. It currently runs the unified engine and exposes existing issues without making read operations mutate state.
+**Purpose:** application-facing entry point for the consistency API. It applies the selected domain adapter, runs the unified engine and exposes existing issues without making read operations mutate state. The default adapter is `book`.
 
 ### 5. Canon review
 
 **Purpose:** make an explicit human decision about proposed assertions and create/update canonical state. Detection must never silently promote an assertion to Canon.
+
+### 6. Domain profiles and adapters
+
+**Purpose:** adapt predicate semantics, detector selection and temporal-context usage to a theme while reusing the same Canon lifecycle. `DomainProfile` owns domain meaning; `DomainAdapter` owns detector composition. Built-in foundations exist for `book`, `academic-thesis` and `technical-documentation`.
+
+Core academic and documentation adapters use only declared predicates and the assertion detector. They do not run narrative detectors or consume narrative temporal context. The container exposes adapter selection for application callers; existing HTTP and worker paths still default to Book. See [ADR 0014](./decisions/0014-domain-adapters.md) for the decision and scope boundary.
 
 ## Authoritative sources
 
@@ -167,6 +176,7 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 - `docs/architecture/decisions/001-canonical-knowledge-engine.md`
 - `docs/architecture/decisions/0010-versioned-document-chunking.md`
 - `docs/architecture/decisions/0012-narrative-entity-identity.md`
+- `docs/architecture/decisions/0014-domain-adapters.md`
 - `docs/benchmarks/la-parure.md`
 
 ### Data and infrastructure
@@ -209,6 +219,8 @@ Relevant locations:
 - **CanonicalFact** — approved source-of-truth assertion.
 - **ConsistencyIssue** — author-facing projection of a consistency problem.
 - **Diagnostic** — validation result, including linguistic and Canon diagnostics.
+- **Domain profile** — theme vocabulary, reviewer role, Canon/conflict meaning and predicate semantics.
+- **Domain adapter** — theme-specific detector composition and temporal-context policy around the shared consistency engine.
 - **Agent** — focused LLM capability; not a business use case.
 - **Workflow** — orchestration of multi-step execution and recovery.
 
@@ -224,6 +236,15 @@ When adding a new consistency detector:
 6. Give the detector a stable identity strategy.
 7. Add focused tests plus fusion/deduplication coverage.
 8. Update `docs/architecture/consistency-engine.md` and this map.
+
+When adding a domain adapter:
+
+1. Define the profile's Canon and conflict meaning before choosing detectors.
+2. Reuse `CoreDomainAdapter` unless narrative behavior is explicitly required.
+3. Declare permitted predicates and semantics; do not inherit narrative rules accidentally.
+4. Keep `BookDomainAdapter` as the default until callers explicitly select another domain.
+5. Test both domain isolation and unchanged Book regression behavior.
+6. Do not imply new persistence, API or UX capabilities without implementing and documenting them.
 
 When adding a new domain capability:
 

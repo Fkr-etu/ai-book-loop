@@ -56,6 +56,7 @@ Rules:
 - Domain code must not depend on infrastructure or an LLM provider.
 - CLI code must not access SQLite or instantiate LLM providers directly.
 - Agents are adapters/capabilities, not business use cases.
+- Domain adapters configure profiles and detector composition around the shared Canon engine; they must not duplicate consistency pipelines or change default Book behavior.
 - Deterministic business rules belong in Python, not prompts.
 - Keep LangGraph isolated to workflow orchestration; use plain Python when it is sufficient.
 - Keep the LLM provider configurable and behind an application-facing port.
@@ -78,7 +79,7 @@ Avoid unnecessary LLM calls. Prefer deterministic validation before calling an L
 
 Tests must run without real LLM calls. Use fakes/mocks for providers. CI is the final gate: do not consider a change complete while the test pipeline is failing.
 
-For consistency changes, test both the underlying detector and its integration/fusion behavior. Stable issue identity and idempotency are part of the contract.
+For consistency changes, test both the underlying detector and its integration/fusion behavior. Stable issue identity and idempotency are part of the contract. For domain adapter changes, also test domain isolation and unchanged Book regression behavior.
 
 ## Documentation maintenance
 

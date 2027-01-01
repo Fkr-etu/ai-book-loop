@@ -11,6 +11,9 @@ The consistency engine is therefore a **detection and explanation layer**, not a
 ## Current architecture
 
 ```text
+             DomainProfile / DomainAdapter
+                                  |
+                                  v
                          UnifiedConsistencyEngine
                                   |
               +-------------------+------------------------------+
@@ -35,7 +38,7 @@ Assertion extraction + active Canon
 Assertion ↔ Canon
 ```
 
-The unified engine combines persisted assertion conflicts with deterministic narrative detectors. The existing chapter-validation path remains distinct: **do not implement a second Canon-vs-text detector.** If that capability is exposed through the unified engine later, adapt the existing `CanonDiagnosticChecker` behind the shared detector contract.
+The unified engine combines persisted assertion conflicts with the detectors selected by the active domain adapter. Book selects the deterministic narrative detectors; core academic and documentation adapters select only assertion consistency. The existing chapter-validation path remains distinct: **do not implement a second Canon-vs-text detector.** If that capability is exposed through the unified engine later, adapt the existing `CanonDiagnosticChecker` behind the shared detector contract.
 
 ## Existing implementations
 
@@ -171,9 +174,23 @@ Narrative detectors are read-only projections. `AssertionConsistencyDetector` pe
 
 Location: `book_loop/application/use_cases/analyze_consistency.py`
 
-Responsibility: application entry point for consistency analysis. It runs the assertion detector plus the deterministic narrative detectors through `UnifiedConsistencyEngine` and preserves the existing API contract.
+Responsibility: application entry point for consistency analysis. It applies the selected `DomainAdapter`, builds the assertion detector with that profile's predicate semantics and runs the adapter-selected detectors through `UnifiedConsistencyEngine`. The default is `BookDomainAdapter`, preserving the existing API and detector behavior.
 
 `list_existing()` remains a read-only projection of persisted assertion conflicts.
+
+### Domain profiles and adapters
+
+Locations:
+
+- `book_loop/domain/domain_profile.py`;
+- `book_loop/application/ports/domain_adapter.py`;
+- `book_loop/application/adapters/domain.py`.
+
+`DomainProfile` defines the theme's vocabulary, reviewer role, Canon meaning, conflict meaning and predicate semantics. `DomainAdapter` selects detectors and determines whether narrative temporal context applies. `DomainAdapterRegistry` registers built-in and custom adapters by profile key.
+
+`BookDomainAdapter` retains the narrative detector set and temporal context. `AcademicThesisDomainAdapter` and `TechnicalDocumentationDomainAdapter` extend `CoreDomainAdapter`: they use only the assertion detector, reject undeclared predicates and do not consume narrative temporal context. Custom themes can extend `CoreDomainAdapter` and override detector construction.
+
+This is an application-level extension point only. It does not add domain-specific persistence, HTTP selection, frontend workflows or clinical/scientific truth decisions. See [ADR 0014](./decisions/0014-domain-adapters.md).
 
 ## NLP enrichment
 
@@ -230,4 +247,6 @@ The consistency engine does not:
 - silently promote extracted knowledge to Canon;
 - replace human review;
 - treat embeddings or an LLM as the source of truth;
-- duplicate existing validation rules merely to expose them through another surface.
+- duplicate existing validation rules merely to expose them through another surface;
+- apply narrative detectors or narrative time to core academic/documentation adapters;
+- treat project-approved academic claims as scientific or clinical truth.

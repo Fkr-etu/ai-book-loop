@@ -2,15 +2,10 @@ from __future__ import annotations
 
 from typing import cast
 
+from book_loop.application.adapters.domain import BookDomainAdapter
+from book_loop.application.ports.domain_adapter import DomainAdapter
 from book_loop.application.use_cases.assertion_consistency_detector import AssertionConsistencyDetector
-from book_loop.application.use_cases.boolean_contradiction_consistency_detector import BooleanContradictionConsistencyDetector
-from book_loop.application.use_cases.character_continuity_detector import CharacterContinuityDetector
-from book_loop.application.use_cases.causal_relation_consistency_detector import CausalRelationConsistencyDetector
 from book_loop.application.use_cases.consistency_engine import UnifiedConsistencyEngine
-from book_loop.application.use_cases.inverse_relation_consistency_detector import InverseRelationConsistencyDetector
-from book_loop.application.use_cases.temporal_relation_consistency_detector import TemporalRelationConsistencyDetector
-from book_loop.application.use_cases.timeline_consistency_detector import TimelineConsistencyDetector
-from book_loop.application.use_cases.world_continuity_detector import WorldContinuityDetector
 from book_loop.domain.consistency import ConsistencyIssue
 from book_loop.domain.protocols import KnowledgeRepository
 from book_loop.domain.temporal import AssertionTemporalContextStore
@@ -24,31 +19,23 @@ class AnalyzeConsistency:
         repository: KnowledgeRepository,
         *,
         temporal_context_store: AssertionTemporalContextStore | None = None,
+        domain_adapter: DomainAdapter | None = None,
     ) -> None:
         self.repository = repository
+        self.domain_adapter = domain_adapter or BookDomainAdapter()
+        profile = self.domain_adapter.profile
+        temporal_store = temporal_context_store if self.domain_adapter.uses_temporal_context else None
         self._assertion_detector = AssertionConsistencyDetector(
             repository,
-            temporal_context_store=temporal_context_store,
+            temporal_context_store=temporal_store,
+            predicate_semantics=profile.predicate_semantics,
         )
-        self._timeline_detector = TimelineConsistencyDetector(repository)
-        self._temporal_relation_detector = TemporalRelationConsistencyDetector(repository)
-        self._inverse_relation_detector = InverseRelationConsistencyDetector(repository)
-        self._boolean_detector = BooleanContradictionConsistencyDetector(repository)
-        self._causal_relation_detector = CausalRelationConsistencyDetector(repository)
-        self._character_detector = CharacterContinuityDetector(repository)
-        self._world_detector = WorldContinuityDetector(repository)
-        self._engine = UnifiedConsistencyEngine(
-            (
-                self._assertion_detector,
-                self._timeline_detector,
-                self._temporal_relation_detector,
-                self._inverse_relation_detector,
-                self._boolean_detector,
-                self._causal_relation_detector,
-                self._character_detector,
-                self._world_detector,
-            )
+        detectors = self.domain_adapter.build_detectors(
+            repository=repository,
+            temporal_context_store=temporal_store,
+            assertion_detector=self._assertion_detector,
         )
+        self._engine = UnifiedConsistencyEngine(detectors)
 
     def execute(self, *, book_id: str) -> list[ConsistencyIssue]:
         return cast(list[ConsistencyIssue], self._engine.detect(book_id=book_id))
