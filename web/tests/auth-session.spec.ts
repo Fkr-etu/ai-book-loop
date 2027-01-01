@@ -83,6 +83,44 @@ test.describe("Book Loop — authentication journey", () => {
     }
   });
 
+  test("revokes every session after a password change", async ({ page, browser }) => {
+    const email = `auth-password-change-e2e-${Date.now()}@bookloop-e2e.com`;
+    const newPassword = "BookLoop-New-Auth-456!";
+    const register = await page.request.post("/api/auth/register", {
+      data: { email, password, name: "Auth Password Change E2E Author" },
+    });
+    expect(register.status()).toBe(201);
+
+    const otherContext = await browser.newContext({ baseURL: "http://localhost:3000" });
+    try {
+      const otherPage = await otherContext.newPage();
+      const otherLogin = await otherPage.request.post("/api/auth/login", {
+        data: { email, password },
+      });
+      expect(otherLogin.status()).toBe(200);
+      expect((await otherPage.request.get("/api/auth/me")).status()).toBe(200);
+
+      const change = await page.request.post("/api/auth/change-password", {
+        data: { current_password: password, new_password: newPassword },
+      });
+      expect(change.status()).toBe(200);
+      expect((await page.request.get("/api/auth/me")).status()).toBe(401);
+      expect((await otherPage.request.get("/api/auth/me")).status()).toBe(401);
+
+      const oldLogin = await page.request.post("/api/auth/login", {
+        data: { email, password },
+      });
+      expect(oldLogin.status()).toBe(401);
+      const newLogin = await page.request.post("/api/auth/login", {
+        data: { email, password: newPassword },
+      });
+      expect(newLogin.status()).toBe(200);
+      expect((await page.request.get("/api/auth/me")).status()).toBe(200);
+    } finally {
+      await otherContext.close();
+    }
+  });
+
   test("exposes working legal destinations from registration", async ({ page }) => {
     await page.goto("/register");
     await refuseCookieBanner(page);

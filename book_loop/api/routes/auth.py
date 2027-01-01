@@ -15,6 +15,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 GENERIC_AUTH_ERROR = "Adresse e-mail ou mot de passe incorrect."
 GENERIC_REGISTER_ERROR = "Impossible de créer le compte. Vérifiez les informations saisies et réessayez."
 RATE_LIMIT_ERROR = "Trop de tentatives. Réessayez dans quelques instants."
+CURRENT_PASSWORD_ERROR = "Mot de passe actuel incorrect."
 
 
 class RegisterPayload(BaseModel):
@@ -26,6 +27,11 @@ class RegisterPayload(BaseModel):
 class LoginPayload(BaseModel):
     email: EmailStr
     password: str
+
+
+class ChangePasswordPayload(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=12)
 
 
 def _client_ip(request: Request) -> str:
@@ -71,6 +77,22 @@ def login(payload: LoginPayload, response: Response, request: Request, container
         raise HTTPException(status_code=401, detail=GENERIC_AUTH_ERROR)
     set_session_cookie(response, token, container)
     return {"user": public.model_dump(mode="json")}
+
+
+@router.post("/change-password")
+def change_password(payload: ChangePasswordPayload, response: Response, current_user: UserPublic = Depends(get_current_user), container: Container = Depends(get_container)) -> dict[str, Any]:
+    try:
+        container.change_password_use_case.execute(
+            user_id=current_user.id,
+            current_password=payload.current_password,
+            new_password=payload.new_password,
+        )
+    except PermissionError:
+        raise HTTPException(status_code=401, detail=CURRENT_PASSWORD_ERROR)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    response.delete_cookie(key=COOKIE_NAME, path="/")
+    return {"message": "Mot de passe modifié. Reconnectez-vous."}
 
 
 @router.post("/logout")

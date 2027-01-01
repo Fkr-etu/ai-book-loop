@@ -22,6 +22,7 @@ from book_loop.application.use_cases.approve_chapter import ApproveChapter
 from book_loop.application.use_cases.approve_chapter_and_sync_canon import ApproveChapterAndSyncCanon
 from book_loop.application.use_cases.approve_outline import ApproveOutline
 from book_loop.application.use_cases.authenticate_user import AuthenticateUser
+from book_loop.application.use_cases.change_password import ChangePassword
 from book_loop.application.use_cases.create_book import CreateBook
 from book_loop.application.use_cases.create_character import CreateCharacter
 from book_loop.application.use_cases.create_character_relation import CreateCharacterRelation
@@ -114,6 +115,7 @@ class Container:
         self.login_user_use_case = LoginUser(self.repository, self.password_hasher, self.token_service, self.auth_rate_limiter, email_limit=self.settings.auth_login_rate_limit, email_window_seconds=self.settings.auth_login_rate_window_seconds, ip_limit=self.settings.auth_login_ip_rate_limit, ip_window_seconds=self.settings.auth_login_ip_rate_window_seconds, dummy_password_hash=DUMMY_PASSWORD_HASH)
         self.authenticate_user_use_case = AuthenticateUser(self.repository, self.token_service)
         self.logout_user_use_case = LogoutUser(self.token_service)
+        self.change_password_use_case = ChangePassword(self.repository, self.password_hasher, self.token_service)
 
     def _llm_for(self, task: str):
         binder = getattr(self.llm, "for_task", None)

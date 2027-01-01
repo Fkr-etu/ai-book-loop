@@ -123,6 +123,12 @@ class BookRepositoryMixin:
         row = self._connection.execute("SELECT id, email, password_hash, name, plan, created_at FROM users WHERE id = ?", (user_id,)).fetchone()
         if row is None: return None
         return User(id=row["id"], email=row["email"], password_hash=row["password_hash"], name=row["name"], plan=SubscriptionPlan(row["plan"]), created_at=row["created_at"])
+    def update_password(self, user_id: str, password_hash: str) -> None:
+        result = self._connection.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (password_hash, user_id),
+        )
+        if result.rowcount != 1: raise KeyError(f"Unknown user: {user_id}")
     def create_auth_session(self, session: AuthSession) -> None:
         self._connection.execute(
             "INSERT INTO auth_sessions(id, token_hash, user_id, created_at, expires_at, revoked_at) VALUES(?, ?, ?, ?, ?, ?)",
@@ -146,4 +152,9 @@ class BookRepositoryMixin:
         self._connection.execute(
             "UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL",
             (revoked_at, token_hash),
+        )
+    def revoke_all_auth_sessions(self, user_id: str, *, revoked_at: datetime) -> None:
+        self._connection.execute(
+            "UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+            (revoked_at, user_id),
         )
