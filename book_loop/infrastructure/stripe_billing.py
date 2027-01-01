@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 from typing import Any
 
 import stripe
@@ -14,6 +15,11 @@ from book_loop.infrastructure.database.postgres import _PostgresConnectionAdapte
 PAID_SUBSCRIPTION_STATUSES = {"active", "trialing"}
 
 
+def _idempotency_key(operation: str, user_id: str, operation_key: str) -> str:
+    scope = "\0".join(("book-loop", operation, user_id, operation_key))
+    return f"book-loop-{hashlib.sha256(scope.encode('utf-8')).hexdigest()}"
+
+
 class StripeBillingRepository:
     """Persistence adapter for Stripe-owned billing metadata."""
 
@@ -25,6 +31,8 @@ class StripeBillingRepository:
             ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_status TEXT NOT NULL DEFAULT 'inactive';
             ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_current_period_end TIMESTAMPTZ;
             ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_latest_event_created TIMESTAMPTZ;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_latest_event_id TEXT;
             CREATE UNIQUE INDEX IF NOT EXISTS ux_users_stripe_customer_id ON users(stripe_customer_id) WHERE stripe_customer_id IS NOT NULL;
             CREATE UNIQUE INDEX IF NOT EXISTS ux_users_stripe_subscription_id ON users(stripe_subscription_id) WHERE stripe_subscription_id IS NOT NULL;
             CREATE TABLE IF NOT EXISTS stripe_webhook_events (
@@ -85,6 +93,7 @@ class StripeBillingRepository:
         *,
         event_id: str,
         event_type: str,
+        event_created: datetime,
         customer_id: str,
         subscription_id: str | None,
         status: str,
@@ -92,11 +101,12 @@ class StripeBillingRepository:
         current_period_end: datetime | None,
         cancel_at_period_end: bool,
     ) -> bool:
-        """Atomically record a webhook and update its entitlement.
+        """Atomically record a webhook and apply it only if it is the newest.
 
         The event marker and entitlement update share one transaction. If the
         entitlement update fails, the event marker is rolled back so Stripe can
-        safely retry the webhook.
+        safely retry the webhook. Stale events are recorded without changing
+        the newer entitlement state.
         """
         with self._connection.transaction():
             row = self._connection.execute(
@@ -106,6 +116,21 @@ class StripeBillingRepository:
             if row is None:
                 return False
 
+            user = self._connection.execute(
+                """
+                SELECT stripe_latest_event_created, stripe_latest_event_id
+                FROM users WHERE stripe_customer_id = %s FOR UPDATE
+                """,
+                (customer_id,),
+            ).fetchone()
+            if user is None:
+                raise ValueError("Stripe customer is not linked to a Book Loop user")
+
+            latest_created = user["stripe_latest_event_created"]
+            latest_id = user["stripe_latest_event_id"] or ""
+            if latest_created is not None and (event_created, event_id) <= (latest_created, latest_id):
+                return False
+
             updated = self._connection.execute(
                 """
                 UPDATE users
@@ -113,10 +138,21 @@ class StripeBillingRepository:
                     subscription_status = %s,
                     subscription_current_period_end = %s,
                     subscription_cancel_at_period_end = %s,
-                    plan = %s
+                    plan = %s,
+                    stripe_latest_event_created = %s,
+                    stripe_latest_event_id = %s
                 WHERE stripe_customer_id = %s
                 """,
-                (subscription_id, status, current_period_end, cancel_at_period_end, plan.value, customer_id),
+                (
+                    subscription_id,
+                    status,
+                    current_period_end,
+                    cancel_at_period_end,
+                    plan.value,
+                    event_created,
+                    event_id,
+                    customer_id,
+                ),
             )
             if updated.rowcount != 1:
                 raise ValueError("Stripe customer is not linked to a Book Loop user")
@@ -152,7 +188,15 @@ class StripeBillingService:
             raise ValueError(f"Stripe price is not configured for {plan.value}/{billing_cycle}")
         return price_id
 
-    def create_checkout_session(self, *, user_id: str, email: str, plan: SubscriptionPlan, billing_cycle: str) -> str:
+    def create_checkout_session(
+        self,
+        *,
+        user_id: str,
+        email: str,
+        plan: SubscriptionPlan,
+        billing_cycle: str,
+        idempotency_key: str | None = None,
+    ) -> str:
         if plan is SubscriptionPlan.FREE:
             raise ValueError("Free plan does not require checkout")
         if billing_cycle not in {"monthly", "yearly"}:
@@ -164,7 +208,11 @@ class StripeBillingService:
 
         customer_id = self.repository.get_customer_id(user_id)
         if not customer_id:
-            customer = stripe.Customer.create(email=email, metadata={"user_id": user_id})
+            customer = stripe.Customer.create(
+                email=email,
+                metadata={"user_id": user_id},
+                idempotency_key=_idempotency_key("customer", user_id, "default"),
+            )
             customer_id = customer.id
             self.repository.set_customer_id(user_id, customer_id)
 
@@ -177,16 +225,23 @@ class StripeBillingService:
             subscription_data={"metadata": {"user_id": user_id, "plan": plan.value}},
             success_url=self.settings.stripe_success_url,
             cancel_url=self.settings.stripe_cancel_url,
+            idempotency_key=_idempotency_key(
+                "checkout", user_id, idempotency_key or f"{plan.value}:{billing_cycle}"
+            ),
         )
         if not session.url:
             raise RuntimeError("Stripe did not return a checkout URL")
         return session.url
 
-    def create_portal_session(self, *, user_id: str) -> str:
+    def create_portal_session(self, *, user_id: str, idempotency_key: str | None = None) -> str:
         customer_id = self.repository.get_customer_id(user_id)
         if not customer_id:
             raise ValueError("No Stripe customer exists for this user")
-        session = stripe.billing_portal.Session.create(customer=customer_id, return_url=self.settings.stripe_portal_return_url)
+        session = stripe.billing_portal.Session.create(
+            customer=customer_id,
+            return_url=self.settings.stripe_portal_return_url,
+            idempotency_key=_idempotency_key("portal", user_id, idempotency_key or customer_id),
+        )
         if not session.url:
             raise RuntimeError("Stripe did not return a portal URL")
         return session.url
@@ -196,6 +251,7 @@ class StripeBillingService:
             raise RuntimeError("Stripe webhook secret is not configured")
         event = stripe.Webhook.construct_event(payload, signature, self.settings.stripe_webhook_secret)
         event_type = event["type"]
+        event_created = datetime.fromtimestamp(event["created"], tz=timezone.utc)
         data: Any = event["data"]["object"]
 
         if event_type == "checkout.session.completed":
@@ -206,6 +262,7 @@ class StripeBillingService:
                 self._apply_subscription_event(
                     event_id=event["id"],
                     event_type=event_type,
+                    event_created=event_created,
                     subscription=subscription,
                     customer_id=customer_id,
                 )
@@ -214,6 +271,7 @@ class StripeBillingService:
             self._apply_subscription_event(
                 event_id=event["id"],
                 event_type=event_type,
+                event_created=event_created,
                 subscription=data,
                 customer_id=data.get("customer"),
             )
@@ -226,6 +284,7 @@ class StripeBillingService:
         *,
         event_id: str,
         event_type: str,
+        event_created: datetime,
         subscription: Any,
         customer_id: str | None,
     ) -> None:
@@ -240,6 +299,7 @@ class StripeBillingService:
         self.repository.apply_subscription_event(
             event_id=event_id,
             event_type=event_type,
+            event_created=event_created,
             customer_id=customer_id,
             subscription_id=subscription.get("id"),
             status=status,
