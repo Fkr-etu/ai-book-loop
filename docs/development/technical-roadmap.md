@@ -25,6 +25,7 @@ Priorities express dependency order, not calendar commitments.
 
 | ID | Priority | Outcome | Decision gate |
 |---|---|---|---|
+| E2E | P0 | Trustworthy real-API Playwright CI | Workflow and test correction only; no ADR or live provider |
 | T0 | P0 | Isolated transactions and bounded PostgreSQL connections | [ADR-0011](../architecture/decisions/0011-postgresql-connection-ownership.md) — Accepted |
 | T1 | P0 | Application security, sessions and billing reliability | Session ADR after design choice; ADR-006 remains valid |
 | T2 | P0 | Selective, observable and idempotent LLM reliability | ADR-0002 remains valid; new ADR if a managed router is adopted |
@@ -33,6 +34,25 @@ Priorities express dependency order, not calendar commitments.
 | T5 | P1 | End-to-end telemetry and contamination-aware evaluation | Live-pilot budget and human reference approval |
 | T6 | P2 | Durable workflow and queue simplification | Parity spike; supersede ADR-0003 or ADR-0009 only if replaced |
 | T7 | P2 | Frontend and GCP maturity | Page-level and deployment evidence; no global migration by default |
+
+## Immediate E2E correction — trustworthy real-API CI
+
+### What
+
+Restore the real-API Playwright job as a reliable CI gate. The January 2027 audit found a failed test reported as a successful job because `continue-on-error` was paired with a `conclusion == 'failure'` condition. Several real-API specs are also skipped in zero-cost CI and are not selected by the real-API job.
+
+### How
+
+1. Propagate Playwright failures using the step `outcome`, or remove `continue-on-error`; print backend logs and retain Playwright diagnostics whenever the real-API test fails.
+2. Replace stale placeholder selectors, including the registration password field, with stable role, label or test-ID selectors. Align test names with the journeys they actually exercise.
+3. Run every spec gated by `NEXT_PUBLIC_USE_REAL_API=true` in the real-API job instead of selecting only `real-api.spec.ts`. Keep the fake provider and review the zero-cost skip list so required coverage cannot silently disappear.
+
+### Exit criteria
+
+- [ ] An intentionally failing real-API test fails the CI job and produces backend and Playwright diagnostics.
+- [ ] Every real-API spec executes in the real-API job; no required spec exists only as a zero-cost skip.
+- [ ] Registration and author journeys pass against the current UI using stable selectors.
+- [ ] Normal CI still makes no live-provider call.
 
 ## T0 — PostgreSQL connection and transaction ownership
 
