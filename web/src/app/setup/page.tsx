@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, Feather, Lightbulb, MapPin, Plu
 import { realApiClient, RealApiError } from "@/services/realApiClient";
 import { getApiErrorMessage } from "@/services/apiErrorMessages";
 import { track } from "@/lib/analytics";
+import { workspaceHref } from "@/lib/workspace";
 import { AudienceSelector } from "./components/AudienceSelector";
 import { ToneSelector } from "./components/ToneSelector";
 import type { BackendDomainProfile } from "@/types/api";
@@ -79,7 +80,7 @@ export default function SetupPage() {
         creative_brief: { premise: premise.trim(), audience, tone, themes: intent.trim() ? [intent.trim()] : [], must_include: [], must_avoid: [] },
       });
       track("book_created");
-      router.push(`/studio?bookId=${encodeURIComponent(book.id)}`);
+      router.push(workspaceHref(book));
     } catch (err) { setError(apiError(err)); } finally { setCreating(false); }
   };
 

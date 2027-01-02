@@ -68,6 +68,9 @@ test.describe("Book Loop — domain-aware dashboard", () => {
     await refuseCookieBanner(page);
 
     await expect(page.getByRole("heading", { name: "Bibliothèque & Tableau de Bord" })).toBeVisible();
+    await expect(page.getByText("Votre espace")).toBeVisible();
+    await expect(page.getByText(/Retrouvez vos projets et reprenez votre travail/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Nouveau projet" })).toBeVisible();
     await expect(page.getByText("Vos projets (2)")).toBeVisible();
 
     await expect(page.getByText("Associés à votre compte").locator("..").getByText("2", { exact: true })).toBeVisible();

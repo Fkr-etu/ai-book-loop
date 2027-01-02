@@ -33,7 +33,7 @@ test.describe("Book Loop — real API billing quota", () => {
     await expect(page.getByRole("heading", { name: "Bibliothèque & Tableau de Bord" })).toBeVisible();
     await expect(page.getByText("Vos projets (1)")).toBeVisible();
 
-    await page.getByRole("link", { name: "Commencer un livre" }).click();
+    await page.getByRole("link", { name: "Nouveau projet" }).click();
     await expect(page).toHaveURL(/\/setup$/);
     await page.getByLabel("Comment appelez-vous votre projet ?").fill("Projet quota refusé");
     await page.getByRole("button", { name: "Fantasy" }).click();
