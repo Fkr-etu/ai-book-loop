@@ -28,7 +28,8 @@ The current product already includes:
 - FastAPI connection-lifecycle management and a source-grounded _La Parure_ fake-provider harness;
 - per-project domain selection (`book`, `academic-thesis`, `technical-documentation`) persisted on the project, exposed through `GET /api/domains` and honored by consistency analysis on both HTTP and worker paths;
 - domain-aware assertion extraction: prompts derive from the selected profile's declared predicates (Book prompt unchanged), and non-narrative domains never write narrative temporal context;
-- an isolated thesis workspace module (`/thesis`, ADR 0017) demonstrating domain-dedicated presentation inside the shared app: corpus ingestion, academic claim review, approved Canon and consistency analysis with researcher vocabulary.
+- an isolated thesis workspace module (`/thesis`, ADR 0017) demonstrating domain-dedicated presentation inside the shared app: corpus ingestion, academic claim review, approved Canon and consistency analysis with researcher vocabulary;
+- a domain-aware dashboard: per-domain project cards and metrics (book chapters versus corpus documents/claims/Canon counters) backed by the owner-scoped `GET /api/knowledge-summaries` endpoint.
 
 Technical capability is not product validation. The immediate product priority is evidence from real creators.
 

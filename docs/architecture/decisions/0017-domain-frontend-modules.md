@@ -43,3 +43,7 @@ This ADR does not validate any non-book domain commercially. Phase 3A gates rema
 ## Validation
 
 `web/tests/thesis-workspace.spec.ts` covers profile vocabulary rendering, claim review with rationale, the domain guard (no knowledge loaded for other domains), consistency analysis with evidence-backed issues and corpus ingestion. The full zero-cost E2E suite passes with the module included.
+
+## Amendment (2027-01-02)
+
+The dashboard limitation listed in the trade-offs is addressed: project cards and metrics now adapt to each domain (book chapters versus corpus documents/claims/Canon counters), backed by the owner-scoped `GET /api/knowledge-summaries` endpoint and `GetKnowledgeSummaries`. Global header copy remains book-wedge oriented by choice.

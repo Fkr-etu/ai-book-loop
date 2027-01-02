@@ -262,6 +262,14 @@ class IngestionResult(BaseModel):
     already_ingested: bool = False
 
 
+class KnowledgeSummary(BaseModel):
+    book_id: str
+    source_documents: int = Field(default=0, ge=0)
+    assertions: int = Field(default=0, ge=0)
+    proposed_assertions: int = Field(default=0, ge=0)
+    canonical_facts: int = Field(default=0, ge=0)
+
+
 class DiagnosticCategory(StrEnum):
     SPELLING = "spelling"
     GRAMMAR = "grammar"
