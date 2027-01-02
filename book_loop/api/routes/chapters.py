@@ -72,7 +72,7 @@ def review_chapter(book_id: str, chapter_number: int, request: Request, payload:
 @router.post("/{chapter_number}/approve")
 def approve_chapter(book_id: str, chapter_number: int, request: Request, payload: ApprovePayload = Body(default_factory=ApprovePayload), container: Container = Depends(get_container)) -> dict[str, Any]:
     book = get_owned_book(book_id, request, container)
-    try: result = container.approve_chapter_and_sync_canon().execute(book, chapter_number=chapter_number, version_number=payload.versionNumber)
+    try: result = container.approve_chapter_and_sync_canon(domain=book.domain).execute(book, chapter_number=chapter_number, version_number=payload.versionNumber)
     except ValueError as exc: raise HTTPException(status_code=400, detail=str(exc)) from exc
     except KeyError as exc: raise HTTPException(status_code=404, detail=str(exc)) from exc
     response = result.book.model_dump(mode="json"); response["canonSync"] = {"sourceDocument": result.ingestion.source_document.model_dump(mode="json"), "assertionCount": len(result.ingestion.assertions), "evidenceCount": len(result.ingestion.evidence), "conflicts": [conflict.model_dump(mode="json") for conflict in result.conflicts]}; return response

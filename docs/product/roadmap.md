@@ -26,7 +26,8 @@ The current product already includes:
 - Stripe billing and capacity controls;
 - versioned document chunking with legacy reprocessing compatibility;
 - FastAPI connection-lifecycle management and a source-grounded _La Parure_ fake-provider harness;
-- per-project domain selection (`book`, `academic-thesis`, `technical-documentation`) persisted on the project, exposed through `GET /api/domains` and honored by consistency analysis on both HTTP and worker paths.
+- per-project domain selection (`book`, `academic-thesis`, `technical-documentation`) persisted on the project, exposed through `GET /api/domains` and honored by consistency analysis on both HTTP and worker paths;
+- domain-aware assertion extraction: prompts derive from the selected profile's declared predicates (Book prompt unchanged), and non-narrative domains never write narrative temporal context.
 
 Technical capability is not product validation. The immediate product priority is evidence from real creators.
 

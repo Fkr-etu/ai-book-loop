@@ -27,7 +27,7 @@ def ingest_document(book_id: str, payload: IngestDocumentPayload, request: Reque
         job = StartDocumentIngestion(
             repository=container.repository,
             job_store=container.analysis_job_store,
-            ingest_document=container.ingest_document(),
+            ingest_document=container.ingest_document(domain=book.domain),
         ).execute(
             book_id=book.id,
             owner_id=book.owner_id,
