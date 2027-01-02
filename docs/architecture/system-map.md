@@ -179,6 +179,7 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 - `docs/architecture/decisions/0014-domain-adapters.md`
 - `docs/architecture/decisions/0015-domain-persistence-and-api.md`
 - `docs/architecture/decisions/0016-domain-aware-extraction.md`
+- `docs/architecture/decisions/0017-domain-frontend-modules.md`
 - `docs/benchmarks/la-parure.md`
 
 ### Data and infrastructure
@@ -200,12 +201,12 @@ The frontend is a client of backend contracts. It may own presentation state, bu
 
 Relevant locations:
 
-- `web/src/app/`
+- `web/src/app/` — book workspace under `studio/`; domain-dedicated modules live in their own route trees (for example `web/src/app/thesis/`, see ADR 0017) and must not import book workspace pages or `useProjectStore`
 - `web/src/components/`
 - `web/src/types/`
 - `web/src/services/api.ts`
 - `web/src/lib/useProjectStore.tsx`
-- `web/tests/` or Playwright configuration and E2E specs
+- `web/tests/` or Playwright configuration and E2E specs — one spec file per module (for example `thesis-workspace.spec.ts`)
 
 ## Domain vocabulary that maps to code
 

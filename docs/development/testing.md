@@ -83,6 +83,16 @@ The real-API CI job sets `AUTH_LOGIN_RATE_LIMIT`, `AUTH_LOGIN_IP_RATE_LIMIT` and
 
 The _La Parure_ fixture separates deterministic harness validation from opt-in real-provider quality evaluation. Run the fake-provider harness with `uv run --no-sync pytest tests/test_ingestion.py tests/test_la_parure_benchmark.py`. Human reference review and explicit budget approval are required before any live pilot; see [La Parure story benchmark](../benchmarks/la-parure.md).
 
+## Test selection strategy
+
+The default is to run the full suite on every pull request, and that remains the merge gate. The reasoning is deliberate:
+
+- **Backend:** the full `pytest` suite takes about a minute in CI. The Canon engine, domain adapters and persistence are shared across every domain, so most backend changes are cross-cutting; path-based filtering would miss regressions. Focused runs such as `pytest tests/test_domain_extraction.py` are for local iteration, not for gating.
+- **Frontend lint/build:** always run in full; they are fast and catch type errors across route trees.
+- **E2E:** this is the expensive surface (two jobs). Specs are organized one file per module or journey, and specs that mock API routes run deterministically in both the zero-cost and real-API jobs. Targeted local runs use the spec path directly, for example `npm run test:e2e:thesis` or `npx playwright test tests/thesis-workspace.spec.ts`.
+
+If E2E duration becomes a proven bottleneck, the approved direction is an **additional** path-filtered fast-feedback job (running only the specs of the modules touched by a PR), never a replacement for the full-suite gate: the technical roadmap requires every real-API spec to execute in the real-API job, and isolated modules must not silently lose coverage. Measure job durations before changing the gate, and record any change in the technical roadmap.
+
 ## CI
 
 The GitHub Actions pipeline is the required gate before merging. It separates concerns:

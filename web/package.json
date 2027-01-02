@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:thesis": "playwright test tests/thesis-workspace.spec.ts"
   },
   "dependencies": {
     "@xyflow/react": "^12.11.5",
