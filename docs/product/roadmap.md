@@ -29,7 +29,7 @@ The current product already includes:
 - per-project domain selection (`book`, `academic-thesis`, `technical-documentation`) persisted on the project, exposed through `GET /api/domains` and honored by consistency analysis on both HTTP and worker paths;
 - domain-aware assertion extraction: prompts derive from the selected profile's declared predicates (Book prompt unchanged), and non-narrative domains never write narrative temporal context;
 - an isolated thesis workspace module (`/thesis`, ADR 0017) demonstrating domain-dedicated presentation inside the shared app: corpus ingestion, academic claim review, approved Canon and consistency analysis with researcher vocabulary;
-- a domain-aware dashboard: per-domain project cards and metrics (book chapters versus corpus documents/claims/Canon counters) backed by the owner-scoped `GET /api/knowledge-summaries` endpoint, a domain-neutral header, and post-creation redirect to each domain's workspace through the shared `web/src/lib/workspace.ts` helper.
+- a domain-aware dashboard: per-domain project cards and metrics (book chapters versus corpus documents/claims/Canon counters) backed by the owner-scoped `GET /api/knowledge-summaries` endpoint, a domain-neutral header, post-creation redirect to each domain's workspace through the shared `web/src/lib/workspace.ts` helper, and a creation wizard whose copy adapts to the selected domain (`web/src/app/setup/domainCopy.ts`: book wording unchanged, research and documentation vocabulary, narrative-only audience/tone steps hidden for corpora).
 
 Technical capability is not product validation. The immediate product priority is evidence from real creators.
 

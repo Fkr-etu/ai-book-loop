@@ -50,4 +50,8 @@ The dashboard limitation listed in the trade-offs is addressed: project cards an
 
 ## Amendment (2027-01-02, follow-up)
 
-The dashboard header and empty state are domain-neutral ("Votre espace", "Nouveau projet"), and project creation redirects to the domain's workspace through the shared `web/src/lib/workspace.ts` helper (`workspaceHref` / `workspaceLabel`), used by both the dashboard and the setup wizard. The setup wizard's internal copy remains book-oriented until a dedicated creation flow is validated per domain.
+The dashboard header and empty state are domain-neutral ("Votre espace", "Nouveau projet"), and project creation redirects to the domain's workspace through the shared `web/src/lib/workspace.ts` helper (`workspaceHref` / `workspaceLabel`), used by both the dashboard and the setup wizard.
+
+## Amendment (2027-01-02, wizard copy)
+
+The setup wizard's internal copy is now driven by `web/src/app/setup/domainCopy.ts`: the book wording is unchanged (regression-anchored by E2E), while `academic-thesis` and `technical-documentation` get their own vocabulary (research question, field pills, corpus element types, adapted calls to action) and hide the narrative-only audience/tone steps. Unknown domains fall back to the book copy.

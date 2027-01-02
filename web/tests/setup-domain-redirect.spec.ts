@@ -53,13 +53,13 @@ async function mockSetup(page: Page, created: { id: string }, captured: { body?:
   }
 }
 
-async function completeWizard(page: Page) {
+async function completeWizard(page: Page, options: { premiseLabel: string; finalCta: RegExp }) {
   await page.getByLabel("Comment appelez-vous votre projet ?").fill("Projet créé E2E");
-  await page.getByLabel("De quoi parle votre histoire ?").fill("Une prémisse suffisante pour avancer dans le parcours.");
+  await page.getByLabel(options.premiseLabel).fill("Une prémisse suffisante pour avancer dans le parcours.");
   await page.getByTestId("next-step-btn").click();
   await page.getByTestId("next-step-btn").click();
   await page.getByRole("button", { name: "Voir la synthèse" }).click();
-  await page.getByRole("button", { name: /commencer l’atelier/ }).click();
+  await page.getByRole("button", { name: options.finalCta }).click();
 }
 
 test.describe("Book Loop — domain-aware project creation", () => {
@@ -71,7 +71,7 @@ test.describe("Book Loop — domain-aware project creation", () => {
     await refuseCookieBanner(page);
 
     await page.getByRole("radio", { name: "Academic thesis" }).click();
-    await completeWizard(page);
+    await completeWizard(page, { premiseLabel: "Quelle est votre question de recherche ?", finalCta: /ouvrir mon espace/ });
 
     await expect(page).toHaveURL(/\/thesis\?bookId=thesis-created-e2e/);
     await expect(page.getByRole("heading", { name: "Projet créé E2E" })).toBeVisible();
@@ -86,7 +86,7 @@ test.describe("Book Loop — domain-aware project creation", () => {
     await page.goto("/setup");
     await refuseCookieBanner(page);
 
-    await completeWizard(page);
+    await completeWizard(page, { premiseLabel: "De quoi parle votre histoire ?", finalCta: /commencer l’atelier/ });
 
     await expect(page).toHaveURL(/\/studio\?bookId=book-created-e2e/);
     const body = captured.body as { domain?: string } | undefined;
