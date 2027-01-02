@@ -7,6 +7,7 @@ from book_loop.agents.reviewer import ReviewerAgent
 from book_loop.agents.summarizer import SummarizerAgent
 from book_loop.agents.writer import WriterAgent
 from book_loop.application.adapters.domain import create_default_domain_adapter_registry
+from book_loop.application.ports.domain_adapter import DomainAdapter
 from book_loop.application.services.canon_validation import CanonDiagnosticChecker
 from book_loop.application.services.canonical_fact_embedding_indexer import CanonicalFactEmbeddingIndexer
 from book_loop.application.services.context import ContextBuilder
@@ -123,6 +124,9 @@ class Container:
         binder = getattr(self.llm, "for_task", None)
         return binder(task) if binder is not None else self.llm
 
+    def _assertion_extractor(self, adapter: DomainAdapter) -> LLMAssertionExtractor:
+        return LLMAssertionExtractor(self._llm_for("assertion_extraction"), domain_profile=adapter.profile)
+
     def _contextualize_linguistic_diagnostics(self, chapter: str, diagnostics):
         return self.linguistic_contextualizer.review(chapter=chapter, diagnostics=diagnostics)
 
@@ -136,7 +140,8 @@ class Container:
         if mode in {"spacy", "both", "all"}:
             checkers.append(SpacyFrenchChecker(model_name=self.settings.spacy_model))
         if mode in {"canon", "all", "both", "languagetool", "spacy"}:
-            checkers.append(CanonDiagnosticChecker(book_id=book.id, knowledge_repository=self.repository, assertion_extractor=LLMAssertionExtractor(self._llm_for("assertion_extraction"))))
+            adapter = self.domain_adapters.get(book.domain)
+            checkers.append(CanonDiagnosticChecker(book_id=book.id, knowledge_repository=self.repository, assertion_extractor=self._assertion_extractor(adapter), predicate_semantics=adapter.profile.predicate_semantics))
         if not checkers:
             raise ValueError("Unsupported LINGUISTIC_CHECKER value; use disabled, languagetool, spacy, canon, both or all")
         return LinguisticValidationService(checkers)
@@ -159,10 +164,16 @@ class Container:
     def generate_chapter(self) -> GenerateChapter: return GenerateChapter(self.chapter_workflow_port, repository=self.repository, workflow_store=self.workflow_store, book_usage=self.repository)
     def review_chapter(self) -> ReviewChapter: return ReviewChapter(repository=self.repository, reviewer=self.reviewer_agent, context_builder=self.context_builder, linter=self.linter, max_retries=self.settings.max_retries, threshold=self.settings.review_threshold)
     def approve_chapter(self) -> ApproveChapter: return ApproveChapter(self.repository)
-    def approve_chapter_and_sync_canon(self) -> ApproveChapterAndSyncCanon: return ApproveChapterAndSyncCanon(book_repository=self.repository, knowledge_repository=self.repository, extractor=LLMAssertionExtractor(self._llm_for("assertion_extraction")), temporal_context_store=self.temporal_context_store)
+    def approve_chapter_and_sync_canon(self, *, domain: str = "book") -> ApproveChapterAndSyncCanon:
+        adapter = self.domain_adapters.get(domain)
+        return ApproveChapterAndSyncCanon(book_repository=self.repository, knowledge_repository=self.repository, extractor=self._assertion_extractor(adapter), temporal_context_store=self.temporal_context_store, domain_adapter=adapter)
     def reject_chapter(self) -> RejectChapter: return RejectChapter(self.repository)
-    def ingest_document(self) -> IngestDocument: return IngestDocument(repository=self.repository, extractor=LLMAssertionExtractor(self._llm_for("assertion_extraction")), temporal_context_store=self.temporal_context_store)
-    def extract_chapter_assertions(self) -> ExtractChapterAssertions: return ExtractChapterAssertions(book_repository=self.repository, knowledge_repository=self.repository, extractor=LLMAssertionExtractor(self._llm_for("assertion_extraction")), temporal_context_store=self.temporal_context_store)
+    def ingest_document(self, *, domain: str = "book") -> IngestDocument:
+        adapter = self.domain_adapters.get(domain)
+        return IngestDocument(repository=self.repository, extractor=self._assertion_extractor(adapter), temporal_context_store=self.temporal_context_store, domain_adapter=adapter)
+    def extract_chapter_assertions(self, *, domain: str = "book") -> ExtractChapterAssertions:
+        adapter = self.domain_adapters.get(domain)
+        return ExtractChapterAssertions(book_repository=self.repository, knowledge_repository=self.repository, extractor=self._assertion_extractor(adapter), temporal_context_store=self.temporal_context_store, domain_adapter=adapter)
     def review_assertion(self) -> ReviewAssertion: return ReviewAssertion(self.repository, embedding_indexer=self.embedding_indexer)
     def propose_canon_change(self) -> ProposeCanonChange: return ProposeCanonChange(self.repository)
     def review_canon_change(self) -> ReviewCanonChange: return ReviewCanonChange(self.repository, embedding_indexer=self.embedding_indexer)

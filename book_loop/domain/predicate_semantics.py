@@ -80,3 +80,10 @@ class PredicateSemanticsRegistry:
 
     def allows(self, predicate: str) -> bool:
         return self._allow_unknown or predicate.strip().casefold() in self._semantics
+
+    @property
+    def allow_unknown(self) -> bool:
+        return self._allow_unknown
+
+    def declared_predicates(self) -> tuple[str, ...]:
+        return tuple(sorted(self._semantics))

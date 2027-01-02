@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from book_loop.application.ports.domain_adapter import DomainAdapter
 from book_loop.application.use_cases.approve_chapter import ApproveChapter
 from book_loop.application.use_cases.detect_conflicts import DetectConflicts
 from book_loop.application.use_cases.extract_chapter_assertions import ExtractChapterAssertions
@@ -27,17 +28,20 @@ class ApproveChapterAndSyncCanon:
         knowledge_repository: KnowledgeRepository,
         extractor: AssertionExtractor,
         temporal_context_store: AssertionTemporalContextStore | None = None,
+        domain_adapter: DomainAdapter | None = None,
     ) -> None:
+        uses_temporal_context = domain_adapter.uses_temporal_context if domain_adapter is not None else True
         self._approve = ApproveChapter(book_repository)
         self._extract = ExtractChapterAssertions(
             book_repository=book_repository,
             knowledge_repository=knowledge_repository,
             extractor=extractor,
             temporal_context_store=temporal_context_store,
+            domain_adapter=domain_adapter,
         )
         self._detect_conflicts = DetectConflicts(
             knowledge_repository,
-            temporal_context_store=temporal_context_store,
+            temporal_context_store=temporal_context_store if uses_temporal_context else None,
         )
 
     def execute(self, book: BookState, *, chapter_number: int, version_number: int | None = None) -> ApprovedChapterCanonSync:

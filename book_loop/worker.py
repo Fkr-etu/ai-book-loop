@@ -147,7 +147,8 @@ class AnalysisWorker:
             progress = 10 if total == 0 else 10 + int(done / total * 85)
             self.store.update_progress(job_id=job_id, worker_id=self.worker_id, progress=min(progress, 95), current_step=f"chunk {done}/{total}")
 
-        result = self.container.ingest_document().process_by_hash(
+        book = self.container.repository.get(job.book_id)
+        result = self.container.ingest_document(domain=book.domain).process_by_hash(
             book_id=job.book_id,
             content_hash=job.idempotency_key,
             on_chunk_progress=on_chunk_progress,

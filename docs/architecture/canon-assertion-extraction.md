@@ -53,3 +53,12 @@ These mechanisms may share assertion extraction and knowledge persistence, but t
 ## Boundary
 
 `ExtractChapterAssertions` is an application use case. It reuses `IngestDocument`, so the Canon boundary remains explicit: extraction creates proposed knowledge only. Conflict detection, consistency projection and human review are subsequent stages.
+
+## Domain-aware extraction
+
+Extraction honors the project's domain, resolved by the composition root from `BookState.domain` (see [ADR 0016](./decisions/0016-domain-aware-extraction.md)):
+
+- `LLMAssertionExtractor` receives the selected `DomainProfile` at construction and builds its system prompt from the profile's vocabulary (`label`, `project_label`, `claim_label`) and declared predicates. Restricted profiles (`allow_unknown=False`) instruct the model to use only declared predicates and skip unsupported facts; permissive profiles prefer declared predicates but allow concise snake_case fallbacks.
+- The Book prompt is byte-identical to the legacy narrative prompt; `domain=None` and the `book` profile both preserve it exactly.
+- Narrative temporal scopes (`chapter_number` metadata → `STORY_POINT`) are persisted only when the selected adapter declares `uses_temporal_context`. Non-narrative adapters never write narrative temporal context, mirroring the detector isolation of ADR 0014.
+- `CanonDiagnosticChecker` receives the profile's predicate semantics and a domain-aware extractor through the same wiring.

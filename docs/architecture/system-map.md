@@ -82,7 +82,7 @@ chapter text -> assertion extraction -> CanonDiagnosticChecker
 | LLM capabilities | `book_loop/agents/` | agent tests / fakes |
 | LLM provider abstraction | domain/application ports + infrastructure provider | provider/application tests |
 | Canonical knowledge model | `book_loop/domain/models.py` + knowledge ports | `tests/test_canonical_*` |
-| Assertion extraction | `book_loop/application/use_cases/extract_chapter_assertions.py` and extraction infrastructure | `tests/test_extract_chapter_assertions.py` |
+| Assertion extraction | `book_loop/application/use_cases/extract_chapter_assertions.py` and extraction infrastructure (domain-aware prompts, see ADR 0016) | `tests/test_extract_chapter_assertions.py`, `tests/test_domain_extraction.py` |
 | Assertion-vs-assertion conflict detection | `book_loop/application/use_cases/detect_conflicts.py` | conflict/canonical tests |
 | New-text-vs-Canon validation | `book_loop/application/services/canon_validation.py` (`CanonDiagnosticChecker`) | `tests/test_canon_validation.py` |
 | Unified consistency orchestration | `book_loop/application/use_cases/consistency_engine.py` (`UnifiedConsistencyEngine`) | `tests/test_consistency_engine.py` |
@@ -131,7 +131,7 @@ Current implementation is composable but **sequential**, not concurrent. Paralle
 
 **Purpose:** adapt predicate semantics, detector selection and temporal-context usage to a theme while reusing the same Canon lifecycle. `DomainProfile` owns domain meaning; `DomainAdapter` owns detector composition. Built-in foundations exist for `book`, `academic-thesis` and `technical-documentation`.
 
-Core academic and documentation adapters use only declared predicates and the assertion detector. They do not run narrative detectors or consume narrative temporal context. Each `BookState` carries a `domain` field (default `"book"`), set at creation time and immutable afterward. The API exposes `GET /api/domains` for profile discovery and threads `book.domain` through consistency analysis on both HTTP and worker paths. See [ADR 0014](./decisions/0014-domain-adapters.md) and [ADR 0015](./decisions/0015-domain-persistence-and-api.md) for the decisions and scope boundaries.
+Core academic and documentation adapters use only declared predicates and the assertion detector. They do not run narrative detectors or consume narrative temporal context. Each `BookState` carries a `domain` field (default `"book"`), set at creation time and immutable afterward. The API exposes `GET /api/domains` for profile discovery and threads `book.domain` through consistency analysis on both HTTP and worker paths. Extraction is domain-aware too: the container builds `LLMAssertionExtractor` with the selected profile (Book prompt byte-identical to legacy) and ingestion persists narrative temporal scopes only when the adapter declares `uses_temporal_context`. See [ADR 0014](./decisions/0014-domain-adapters.md), [ADR 0015](./decisions/0015-domain-persistence-and-api.md) and [ADR 0016](./decisions/0016-domain-aware-extraction.md) for the decisions and scope boundaries.
 
 ## Authoritative sources
 
@@ -178,6 +178,7 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 - `docs/architecture/decisions/0012-narrative-entity-identity.md`
 - `docs/architecture/decisions/0014-domain-adapters.md`
 - `docs/architecture/decisions/0015-domain-persistence-and-api.md`
+- `docs/architecture/decisions/0016-domain-aware-extraction.md`
 - `docs/benchmarks/la-parure.md`
 
 ### Data and infrastructure

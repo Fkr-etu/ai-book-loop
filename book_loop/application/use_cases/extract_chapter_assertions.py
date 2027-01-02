@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from book_loop.application.ports.domain_adapter import DomainAdapter
 from book_loop.application.use_cases.ingest_document import IngestDocument
 from book_loop.domain.models import IngestionResult
 from book_loop.domain.protocols import AssertionExtractor, BookRepository, KnowledgeRepository
@@ -17,6 +18,7 @@ class ExtractChapterAssertions:
         extractor: AssertionExtractor,
         chunk_size: int = 1800,
         temporal_context_store: AssertionTemporalContextStore | None = None,
+        domain_adapter: DomainAdapter | None = None,
     ) -> None:
         self._books = book_repository
         self._knowledge = knowledge_repository
@@ -25,6 +27,7 @@ class ExtractChapterAssertions:
             extractor=extractor,
             chunk_size=chunk_size,
             temporal_context_store=temporal_context_store,
+            domain_adapter=domain_adapter,
         )
 
     def execute(self, *, book_id: str, chapter_number: int, version: int | None = None) -> IngestionResult:

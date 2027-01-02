@@ -4,6 +4,7 @@ import logging
 
 from pydantic import BaseModel, Field
 
+from book_loop.domain.domain_profile import BOOK_DOMAIN_PROFILE, DomainProfile
 from book_loop.domain.models import DocumentChunk, ExtractedAssertion
 from book_loop.domain.protocols import LLMProvider, PredicateNormalizer
 from book_loop.infrastructure.nlp.predicate_normalizer import RuleBasedPredicateNormalizer
@@ -30,7 +31,7 @@ class ExtractedAssertions(BaseModel):
 class LLMAssertionExtractor:
     """LLM adapter that converts a chunk into structured, non-canonical assertions."""
 
-    SYSTEM_PROMPT = (
+    _BASE_PROMPT = (
         "Extract factual assertions from the supplied source chunk. "
         "Only extract facts explicitly supported by the text. "
         "For each assertion provide the exact statement, subject, predicate, object and confidence. "
@@ -38,9 +39,12 @@ class LLMAssertionExtractor:
         "do not paraphrase it. Do not infer facts that are not supported by the source. "
         "Prefer a small set of high-value assertions and keep statements concise. "
         "Return no more than 12 assertions. "
+    )
+    _NARRATIVE_PREDICATE_GUIDANCE = (
         "Use a concise semantic predicate such as age, lives_in, occupation, parent_of, "
         "spouse_of, located_in, created_by or belongs_to when applicable."
     )
+    SYSTEM_PROMPT = _BASE_PROMPT + _NARRATIVE_PREDICATE_GUIDANCE
 
     def __init__(
         self,
@@ -48,10 +52,33 @@ class LLMAssertionExtractor:
         predicate_normalizer: PredicateNormalizer | None = None,
         *,
         language: str = "fr",
+        domain_profile: DomainProfile | None = None,
     ) -> None:
         self._provider = provider
         self._predicate_normalizer = predicate_normalizer or RuleBasedPredicateNormalizer()
         self._language = language
+        self._system_prompt = self._build_system_prompt(domain_profile)
+
+    @classmethod
+    def _build_system_prompt(cls, profile: DomainProfile | None) -> str:
+        if profile is None or profile.key == BOOK_DOMAIN_PROFILE.key:
+            return cls.SYSTEM_PROMPT
+        semantics = profile.predicate_semantics
+        predicates = semantics.declared_predicates()
+        guidance = (
+            f"This chunk belongs to a {profile.label} project ({profile.project_label}). "
+            f"Extract {profile.claim_label} statements. "
+        )
+        if semantics.allow_unknown:
+            if predicates:
+                guidance += f"Prefer these declared predicates when applicable: {', '.join(predicates)}. "
+            guidance += "If no declared predicate fits, use a concise snake_case predicate. "
+        else:
+            if predicates:
+                guidance += f"Use only these declared predicates: {', '.join(predicates)}. "
+            guidance += "If no declared predicate fits, do not extract that fact. "
+        guidance += "Do not use narrative predicates such as age, lives_in or parent_of."
+        return cls._BASE_PROMPT + guidance
 
     @staticmethod
     def _to_extracted_assertion(
@@ -90,7 +117,7 @@ class LLMAssertionExtractor:
 
     def extract(self, *, chunk: DocumentChunk) -> list[ExtractedAssertion]:
         result = self._provider.generate_structured(
-            system_prompt=self.SYSTEM_PROMPT,
+            system_prompt=self._system_prompt,
             user_prompt=f"SOURCE CHUNK:\n{chunk.content}",
             schema=ExtractedAssertions,
             thinking_level="minimal",

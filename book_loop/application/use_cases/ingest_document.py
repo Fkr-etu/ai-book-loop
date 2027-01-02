@@ -4,6 +4,7 @@ import hashlib
 from collections.abc import Callable
 from uuid import NAMESPACE_URL, uuid5
 
+from book_loop.application.ports.domain_adapter import DomainAdapter
 from book_loop.domain.models import Assertion, DocumentChunk, Evidence, IngestionResult, SourceDocument
 from book_loop.domain.protocols import AssertionExtractor, KnowledgeRepository
 from book_loop.domain.temporal import AssertionTemporalContextStore, TemporalScope, TemporalScopeKind
@@ -20,6 +21,7 @@ class IngestDocument:
         extractor: AssertionExtractor,
         chunk_size: int = 1800,
         temporal_context_store: AssertionTemporalContextStore | None = None,
+        domain_adapter: DomainAdapter | None = None,
     ) -> None:
         if chunk_size < 1:
             raise ValueError("chunk_size must be positive")
@@ -27,6 +29,7 @@ class IngestDocument:
         self._extractor = extractor
         self._chunk_size = chunk_size
         self._temporal_context_store = temporal_context_store
+        self._uses_temporal_context = domain_adapter.uses_temporal_context if domain_adapter is not None else True
 
     def execute(
         self,
@@ -142,7 +145,11 @@ class IngestDocument:
                         end_offset=chunk.start_offset + extracted.end_offset, excerpt=excerpt,
                     )
                     self._repository.save_assertion(assertion)
-                    if self._temporal_context_store is not None and temporal_scope is not None:
+                    if (
+                        self._temporal_context_store is not None
+                        and self._uses_temporal_context
+                        and temporal_scope is not None
+                    ):
                         self._temporal_context_store.save_temporal_scope(assertion_id=assertion.id, scope=temporal_scope)
                     self._repository.save_evidence(item)
                     assertions.append(assertion)
