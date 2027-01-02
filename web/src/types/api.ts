@@ -12,6 +12,7 @@ export interface BackendGrillMessage { role: string; content: string; }
 export interface BackendGrillResponse { reply: string; question: string | null; done: boolean; }
 export interface BackendBook { id: string; owner_id: string; title: string; theme: string; author_idea: string; domain: string; creative_brief: BackendCreativeBrief | null; lore: string; constraints: string[]; grill_personality: BackendGrillPersonality; outline: BackendOutline | null; outline_approved: boolean; chapters: BackendChapter[]; }
 export interface BackendDomainProfile { key: string; label: string; project_label: string; claim_label: string; canon_meaning: string; conflict_meaning: string; reviewer_label: string; }
+export interface BackendKnowledgeSummary { book_id: string; source_documents: number; assertions: number; proposed_assertions: number; canonical_facts: number; }
 export type BackendSubscriptionPlan = "free" | "creator" | "pro";
 export interface BackendUser { id: string; email: string; name: string; plan: BackendSubscriptionPlan; }
 export interface BackendBillingState { plan: BackendSubscriptionPlan; subscription_status: string; subscription_current_period_end: string | null; subscription_cancel_at_period_end: boolean; }

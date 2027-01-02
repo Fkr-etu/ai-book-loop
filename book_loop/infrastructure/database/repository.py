@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 from typing import Any
 from book_loop.application.ports.auth import AuthSession
-from book_loop.domain.models import Assertion, AssertionStatus, BookState, CanonicalFact, Character, CharacterRelation, Conflict, DocumentChunk, Evidence, ReviewDecision, SceneReview, SourceDocument, SubscriptionPlan, User
+from book_loop.domain.models import Assertion, AssertionStatus, BookState, CanonicalFact, Character, CharacterRelation, Conflict, DocumentChunk, Evidence, KnowledgeSummary, ReviewDecision, SceneReview, SourceDocument, SubscriptionPlan, User
 
 class BookRepositoryMixin:
     """Persistence operations shared by the PostgreSQL repository adapter."""
@@ -87,6 +87,22 @@ class BookRepositoryMixin:
         rows = self._connection.execute("SELECT e.* FROM evidence e JOIN source_documents s ON s.id = e.source_document_id WHERE s.book_id = ? ORDER BY e.id", (book_id,)).fetchall(); return [Evidence(id=r["id"], assertion_id=r["assertion_id"], source_document_id=r["source_document_id"], chunk_id=r["chunk_id"], start_offset=r["start_offset"], end_offset=r["end_offset"], excerpt=r["excerpt"]) for r in rows]
     def list_assertions(self, *, book_id: str) -> list[Assertion]:
         rows = self._connection.execute("SELECT a.* FROM assertions a JOIN source_documents s ON s.id = a.source_document_id WHERE s.book_id = ? ORDER BY a.id", (book_id,)).fetchall(); return [self._assertion_from_row(r) for r in rows]
+    def get_knowledge_summary(self, *, book_id: str) -> KnowledgeSummary:
+        row = self._connection.execute(
+            """SELECT
+                (SELECT COUNT(*) FROM source_documents WHERE book_id = ?) AS source_documents,
+                (SELECT COUNT(*) FROM assertions a JOIN source_documents s ON s.id = a.source_document_id WHERE s.book_id = ?) AS assertions,
+                (SELECT COUNT(*) FROM assertions a JOIN source_documents s ON s.id = a.source_document_id WHERE s.book_id = ? AND a.status = 'proposed') AS proposed_assertions,
+                (SELECT COUNT(*) FROM canonical_facts WHERE book_id = ? AND active = TRUE) AS canonical_facts""",
+            (book_id, book_id, book_id, book_id),
+        ).fetchone()
+        return KnowledgeSummary(
+            book_id=book_id,
+            source_documents=int(row["source_documents"]),
+            assertions=int(row["assertions"]),
+            proposed_assertions=int(row["proposed_assertions"]),
+            canonical_facts=int(row["canonical_facts"]),
+        )
     def save_conflict(self, conflict: Conflict) -> None:
         left, right = sorted((conflict.left_assertion_id, conflict.right_assertion_id)); self._connection.execute("INSERT INTO conflicts(id, book_id, left_assertion_id, right_assertion_id, status, resolution_assertion_id) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(left_assertion_id, right_assertion_id) DO UPDATE SET status=excluded.status, resolution_assertion_id=excluded.resolution_assertion_id", (conflict.id, conflict.book_id, left, right, conflict.status.value, conflict.resolution_assertion_id)); self._connection.commit()
     def list_conflicts(self, *, book_id: str) -> list[Conflict]:

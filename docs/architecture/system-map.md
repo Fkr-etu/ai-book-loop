@@ -89,6 +89,7 @@ chapter text -> assertion extraction -> CanonDiagnosticChecker
 | Author-facing consistency API | `book_loop/application/use_cases/analyze_consistency.py` (`AnalyzeConsistency`) | consistency API/use-case tests |
 | Canon review | `book_loop/application/use_cases/review_assertion.py` and related Canon use cases | `tests/test_canonical_review.py`, `tests/test_canonical_invariants.py` |
 | Domain profiles and adapters | `book_loop/domain/domain_profile.py`, `book_loop/application/ports/domain_adapter.py`, `book_loop/application/adapters/domain.py` | `tests/test_domain_adapters.py` |
+| Knowledge summaries (dashboard counters) | `book_loop/application/use_cases/get_knowledge_summaries.py`, `book_loop/api/routes/knowledge.py`, `BookRepositoryMixin.get_knowledge_summary` | `tests/test_knowledge_summaries.py` |
 | Context assembly | `book_loop/application/services/context.py` (`ContextBuilder`) | `tests/test_canonical_context.py` and workflow tests |
 | API composition and dependency wiring | `book_loop/infrastructure/container.py` | integration/API tests |
 | Web UI | `web/src/app/`, `web/src/components/`, `web/src/services/` | `web/` Playwright E2E |
@@ -201,7 +202,7 @@ The frontend is a client of backend contracts. It may own presentation state, bu
 
 Relevant locations:
 
-- `web/src/app/` — book workspace under `studio/`; domain-dedicated modules live in their own route trees (for example `web/src/app/thesis/`, see ADR 0017) and must not import book workspace pages or `useProjectStore`
+- `web/src/app/` — book workspace under `studio/`; domain-dedicated modules live in their own route trees (for example `web/src/app/thesis/`, see ADR 0017) and must not import book workspace pages or `useProjectStore`; `dashboard/` adapts cards and metrics to each project domain using `GET /api/knowledge-summaries`
 - `web/src/components/`
 - `web/src/types/`
 - `web/src/services/api.ts`

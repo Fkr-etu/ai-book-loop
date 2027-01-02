@@ -1,4 +1,4 @@
-import type { BackendAnalysisJob, BackendAssertion, BackendBillingState, BackendBook, BackendCanonChangeImpact, BackendCanonChangeProposal, BackendCanonChangeReview, BackendCanonicalFact, BackendCharacter, BackendCharacterRelation, BackendConflict, BackendConsistencyIssue, BackendDomainProfile, BackendGrillMessage, BackendGrillResponse, BackendIngestionResult, BackendSceneReview, BackendUser, BackendWorkflowRun } from "@/types/api";
+import type { BackendAnalysisJob, BackendAssertion, BackendBillingState, BackendBook, BackendCanonChangeImpact, BackendCanonChangeProposal, BackendCanonChangeReview, BackendCanonicalFact, BackendCharacter, BackendCharacterRelation, BackendConflict, BackendConsistencyIssue, BackendDomainProfile, BackendGrillMessage, BackendGrillResponse, BackendIngestionResult, BackendKnowledgeSummary, BackendSceneReview, BackendUser, BackendWorkflowRun } from "@/types/api";
 import { API_BASE_URL } from "@/services/config";
 export interface CreateBookInput { title: string; theme: string; author_idea: string; domain?: string; lore?: string; constraints?: string[]; creative_brief?: { premise: string; audience?: string; tone?: string; themes?: string[]; must_include?: string[]; must_avoid?: string[]; }; grill_personality?: "challenger" | "editor" | "devils_advocate" | "demanding_kind"; }
 export interface GenerateChapterResult { run: BackendWorkflowRun; }
@@ -23,6 +23,7 @@ export class RealApiClient {
   async createBillingPortal(): Promise<CheckoutResult> { const idempotencyKey = this.portalIdempotencyKey ?? crypto.randomUUID(); this.portalIdempotencyKey = idempotencyKey; const result = await this.request<CheckoutResult>("/api/billing/portal", { method: "POST", headers: { "Idempotency-Key": idempotencyKey } }); this.portalIdempotencyKey = null; return result; }
   listBooks(): Promise<BackendBook[]> { return this.request("/api/books"); }
   async listDomains(): Promise<BackendDomainProfile[]> { return (await this.request<{ domains: BackendDomainProfile[] }>("/api/domains")).domains; }
+  async getKnowledgeSummaries(): Promise<BackendKnowledgeSummary[]> { return (await this.request<{ summaries: BackendKnowledgeSummary[] }>("/api/knowledge-summaries")).summaries; }
   getBook(id: string): Promise<BackendBook> { return this.request(`/api/books/${encodeURIComponent(id)}`); }
   createBook(input: CreateBookInput): Promise<BackendBook> { return this.request("/api/books", { method: "POST", body: JSON.stringify(input) }); }
   updateBook(id: string, updates: Record<string, unknown>): Promise<BackendBook> { return this.request(`/api/books/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(updates) }); }

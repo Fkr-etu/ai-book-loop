@@ -36,6 +36,7 @@ from book_loop.application.use_cases.generate_outline import GenerateOutline
 from book_loop.application.use_cases.get_analysis_job import GetAnalysisJob
 from book_loop.application.use_cases.get_canonical_fact_history import GetCanonicalFactHistory
 from book_loop.application.use_cases.get_character import GetCharacter
+from book_loop.application.use_cases.get_knowledge_summaries import GetKnowledgeSummaries
 from book_loop.application.use_cases.ingest_document import IngestDocument
 from book_loop.application.use_cases.list_canonical_facts import ListCanonicalFacts
 from book_loop.application.use_cases.list_character_relations import ListCharacterRelations
@@ -185,6 +186,8 @@ class Container:
             temporal_context_store=self.temporal_context_store,
             domain_adapter=self.domain_adapters.get(domain),
         )
+    def get_knowledge_summaries(self) -> GetKnowledgeSummaries:
+        return GetKnowledgeSummaries(book_repository=self.repository, knowledge_repository=self.repository)
     def list_domain_profiles(self) -> list[dict[str, str]]:
         return [
             {
