@@ -46,4 +46,8 @@ This ADR does not validate any non-book domain commercially. Phase 3A gates rema
 
 ## Amendment (2027-01-02)
 
-The dashboard limitation listed in the trade-offs is addressed: project cards and metrics now adapt to each domain (book chapters versus corpus documents/claims/Canon counters), backed by the owner-scoped `GET /api/knowledge-summaries` endpoint and `GetKnowledgeSummaries`. Global header copy remains book-wedge oriented by choice.
+The dashboard limitation listed in the trade-offs is addressed: project cards and metrics now adapt to each domain (book chapters versus corpus documents/claims/Canon counters), backed by the owner-scoped `GET /api/knowledge-summaries` endpoint and `GetKnowledgeSummaries`.
+
+## Amendment (2027-01-02, follow-up)
+
+The dashboard header and empty state are domain-neutral ("Votre espace", "Nouveau projet"), and project creation redirects to the domain's workspace through the shared `web/src/lib/workspace.ts` helper (`workspaceHref` / `workspaceLabel`), used by both the dashboard and the setup wizard. The setup wizard's internal copy remains book-oriented until a dedicated creation flow is validated per domain.

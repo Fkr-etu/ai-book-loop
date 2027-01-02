@@ -202,7 +202,7 @@ The frontend is a client of backend contracts. It may own presentation state, bu
 
 Relevant locations:
 
-- `web/src/app/` — book workspace under `studio/`; domain-dedicated modules live in their own route trees (for example `web/src/app/thesis/`, see ADR 0017) and must not import book workspace pages or `useProjectStore`; `dashboard/` adapts cards and metrics to each project domain using `GET /api/knowledge-summaries`
+- `web/src/app/` — book workspace under `studio/`; domain-dedicated modules live in their own route trees (for example `web/src/app/thesis/`, see ADR 0017) and must not import book workspace pages or `useProjectStore`; `dashboard/` adapts cards and metrics to each project domain using `GET /api/knowledge-summaries`; workspace routing is centralized in `web/src/lib/workspace.ts` (dashboard + setup creation redirect)
 - `web/src/components/`
 - `web/src/types/`
 - `web/src/services/api.ts`
