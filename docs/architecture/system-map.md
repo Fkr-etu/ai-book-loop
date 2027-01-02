@@ -131,7 +131,7 @@ Current implementation is composable but **sequential**, not concurrent. Paralle
 
 **Purpose:** adapt predicate semantics, detector selection and temporal-context usage to a theme while reusing the same Canon lifecycle. `DomainProfile` owns domain meaning; `DomainAdapter` owns detector composition. Built-in foundations exist for `book`, `academic-thesis` and `technical-documentation`.
 
-Core academic and documentation adapters use only declared predicates and the assertion detector. They do not run narrative detectors or consume narrative temporal context. The container exposes adapter selection for application callers; existing HTTP and worker paths still default to Book. See [ADR 0014](./decisions/0014-domain-adapters.md) for the decision and scope boundary.
+Core academic and documentation adapters use only declared predicates and the assertion detector. They do not run narrative detectors or consume narrative temporal context. Each `BookState` carries a `domain` field (default `"book"`), set at creation time and immutable afterward. The API exposes `GET /api/domains` for profile discovery and threads `book.domain` through consistency analysis on both HTTP and worker paths. See [ADR 0014](./decisions/0014-domain-adapters.md) and [ADR 0015](./decisions/0015-domain-persistence-and-api.md) for the decisions and scope boundaries.
 
 ## Authoritative sources
 
@@ -177,6 +177,7 @@ A previous conversation can be stale. A previous PR can be superseded. Always ve
 - `docs/architecture/decisions/0010-versioned-document-chunking.md`
 - `docs/architecture/decisions/0012-narrative-entity-identity.md`
 - `docs/architecture/decisions/0014-domain-adapters.md`
+- `docs/architecture/decisions/0015-domain-persistence-and-api.md`
 - `docs/benchmarks/la-parure.md`
 
 ### Data and infrastructure

@@ -119,7 +119,8 @@ class AnalysisWorker:
     def _run_consistency(self, *, job_id: str, job, execution_started: datetime) -> None:
         queue_wait_ms = self._elapsed_ms(job.created_at, job.started_at)
         self.store.update_progress(job_id=job_id, worker_id=self.worker_id, progress=10, current_step="analyzing")
-        issues = self.container.analyze_consistency().execute(book_id=job.book_id)
+        book = self.container.repository.get(job.book_id)
+        issues = self.container.analyze_consistency(domain=book.domain).execute(book_id=job.book_id)
         execution_duration_ms = self._elapsed_ms(execution_started, datetime.now(UTC))
         result = {"issues": [issue.model_dump(mode="json") for issue in issues]}
         completed = self.store.complete(job_id=job_id, worker_id=self.worker_id, result=result)

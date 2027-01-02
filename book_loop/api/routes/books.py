@@ -13,6 +13,7 @@ class CreateBookPayload(BaseModel):
     title: str
     theme: str = "Manuscrit importé"
     author_idea: str = "À préciser à partir du manuscrit importé."
+    domain: str = "book"
     lore: str = ""
     constraints: list[str] = Field(default_factory=list)
     creative_brief: CreativeBrief | None = None
@@ -41,9 +42,11 @@ def read_book(book_id: str, request: Request, container: Container = Depends(get
 def create_book(payload: CreateBookPayload, request: Request, container: Container = Depends(get_container)) -> dict[str, Any]:
     current_user: UserPublic = request.state.user
     try:
-        book = container.create_book().execute(owner_id=current_user.id, title=payload.title, theme=payload.theme, author_idea=payload.author_idea, lore=payload.lore, constraints=payload.constraints, creative_brief=payload.creative_brief, grill_personality=payload.grill_personality)
+        book = container.create_book().execute(owner_id=current_user.id, title=payload.title, theme=payload.theme, author_idea=payload.author_idea, domain=payload.domain, lore=payload.lore, constraints=payload.constraints, creative_brief=payload.creative_brief, grill_personality=payload.grill_personality)
     except PermissionError as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return _serialize_book(book, container)
 
 @router.put("/{book_id}")

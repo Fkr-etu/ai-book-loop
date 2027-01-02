@@ -7,7 +7,7 @@ from book_loop.domain.protocols import BookRepository
 
 
 class UpdateBook:
-    _IMMUTABLE_FIELDS = frozenset({"id", "owner_id"})
+    _IMMUTABLE_FIELDS = frozenset({"id", "owner_id", "domain"})
 
     def __init__(self, repository: BookRepository) -> None:
         self.repository = repository

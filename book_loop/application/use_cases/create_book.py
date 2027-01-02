@@ -2,14 +2,16 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from book_loop.application.ports.domain_adapter import DomainAdapterRegistry
 from book_loop.application.services.plan_limits import limits_for
 from book_loop.domain.models import BookState, Character, CreativeBrief, GrillPersonality, SubscriptionPlan
 from book_loop.domain.protocols import BookRepository
 
 
 class CreateBook:
-    def __init__(self, repository: BookRepository) -> None:
+    def __init__(self, repository: BookRepository, domain_adapters: DomainAdapterRegistry | None = None) -> None:
         self.repository = repository
+        self.domain_adapters = domain_adapters
 
     def execute(
         self,
@@ -18,17 +20,22 @@ class CreateBook:
         title: str,
         theme: str,
         author_idea: str,
+        domain: str = "book",
         lore: str = "",
         constraints: list[str] | None = None,
         creative_brief: CreativeBrief | None = None,
         grill_personality: GrillPersonality = GrillPersonality.CHALLENGER,
     ) -> BookState:
+        normalized_domain = domain.strip().casefold()
+        if self.domain_adapters is not None:
+            self.domain_adapters.get(normalized_domain)
         book = BookState(
             id=str(uuid4()),
             owner_id=owner_id,
             title=title,
             theme=theme,
             author_idea=author_idea,
+            domain=normalized_domain,
             creative_brief=creative_brief,
             lore=lore,
             constraints=constraints or [],

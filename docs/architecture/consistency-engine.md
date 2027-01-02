@@ -190,7 +190,7 @@ Locations:
 
 `BookDomainAdapter` retains the narrative detector set and temporal context. `AcademicThesisDomainAdapter` and `TechnicalDocumentationDomainAdapter` extend `CoreDomainAdapter`: they use only the assertion detector, reject undeclared predicates and do not consume narrative temporal context. Custom themes can extend `CoreDomainAdapter` and override detector construction.
 
-This is an application-level extension point only. It does not add domain-specific persistence, HTTP selection, frontend workflows or clinical/scientific truth decisions. See [ADR 0014](./decisions/0014-domain-adapters.md).
+Each project persists its domain on `BookState.domain` (default `"book"`, set at creation, immutable afterward). `GET /api/domains` exposes available profiles, and both HTTP and worker consistency paths honor `book.domain`. This does not add corpus-level persistence generalization or clinical/scientific truth decisions. See [ADR 0014](./decisions/0014-domain-adapters.md) and [ADR 0015](./decisions/0015-domain-persistence-and-api.md).
 
 ## NLP enrichment
 
